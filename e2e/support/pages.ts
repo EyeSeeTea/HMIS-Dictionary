@@ -1,5 +1,6 @@
 import { expect, FrameLocator, Locator, Page } from "@playwright/test";
 import * as fs from "fs";
+import * as os from "os";
 import * as path from "path";
 import { Api } from "./api";
 import { escapeRegex } from "./data";
@@ -120,7 +121,7 @@ export class App {
     async download(trigger: () => Promise<unknown>, file?: string) {
         const [download] = await Promise.all([this.page.waitForEvent("download"), trigger()]);
         const target = path.join(
-            fs.mkdtempSync(path.join(require("os").tmpdir(), "hmis-e2e-")),
+            fs.mkdtempSync(path.join(os.tmpdir(), "hmis-e2e-")),
             file ?? download.suggestedFilename()
         );
         await download.saveAs(target);

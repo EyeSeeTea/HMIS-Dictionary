@@ -18,8 +18,6 @@ async function skipWithoutShell(page: Page) {
     test.skip(!response.ok(), "This DHIS2 version has no Global Shell");
 }
 
-const missingKeys = (keys: string[]) => Object.fromEntries(keys.map(key => [key, undefined]));
-
 test.describe("1. App shell and navigation", () => {
     test.describe("Loading and session", () => {
         test("The app loads inside the Global Shell, at its app path @smoke", async ({ page }) => {
