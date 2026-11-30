@@ -53,9 +53,10 @@ The lesson worth keeping from that batch: **"prune candidate" and "does nothing"
 
 #### `i18next: 19.8.5`
 
-- **Why:** Held at the version `@dhis2/d2-i18n` expects. ⚠️ **Do not change this blind.** Moving off this line has been observed to break app startup with `Uncaught TypeError: i18next.init is not a function`, because `@dhis2/d2-i18n` binds to an older i18next API. The correct version is specific to which `@dhis2/d2-i18n` this app uses, so validate by running the app rather than copying a version from elsewhere.
+- **Why:** Held on a line the app runs with. Both `@dhis2/d2-i18n` versions in the tree (1.1.3 and 1.2.0) declare `i18next ^10.3`, so this pin is outside their range. ⚠️ **Do not change this blind.** Moving off this line has been observed to break app startup with `Uncaught TypeError: i18next.init is not a function`, because `@dhis2/d2-i18n` binds to an older i18next API. The correct version is specific to which `@dhis2/d2-i18n` this app uses, so validate by running the app rather than copying a version from elsewhere.
 - **Fixes:** Historic prototype-pollution advisories in the older i18next lines.
-- **Drop when:** `@dhis2/d2-i18n` declares a compatible range and `yarn start` still works. ⚠️ i18next 19 is EOL, so holding here indefinitely is itself a risk; revisit on the next `d2-i18n` bump.
+- **Open finding:** GHSA-6jcc-5g8w-32mx (medium), patched from 26.3.4. It needs a call to `addResourceBundle` with both `deep` and `overwrite` true, and in the build of 2026-11-30 every call that passes `deep` passes `overwrite` false. The alert stays open, and does not block the gate.
+- **Drop when:** `@dhis2/d2-i18n` declares a range that admits a patched i18next and `yarn start` still works. ⚠️ i18next 19 is EOL, so holding here indefinitely is itself a risk; revisit on the next `d2-i18n` bump.
 
 ### Security pins (added 2026-07-30)
 
@@ -200,7 +201,14 @@ Held on this branch from 2026-07-30 and removed on 2026-08-03, before merge. Rec
 
 Recorded here rather than in `resolutions` because **no version resolves them**.
 
-No finding is left in this section.
+### `picomatch@4.0.4` and `picomatch@4.0.7`: GHSA-fc5q-39xc-vjpf
+
+- **Chain:** development dependencies only, through `vite`, `vitest`, `tinyglobby`, `vite-plugin-checker`, `rollup-plugin-visualizer` and `knip`.
+- **Why it cannot be fixed:** the advisory covers every version `<= 4.0.7`, and 4.0.7 is the latest release.
+- **Withdrawn:** GitHub withdrew the advisory on 2026-11-18 as not a security issue. Dependency-Track still reported it on 2026-11-30, as high.
+- **Impact:** no runtime dependency reaches it, and a search of `build/` finds no `picomatch`.
+- **Dismissed:** alerts [#68](https://github.com/EyeSeeTea/HMIS-Dictionary/security/code-scanning/68) and [#69](https://github.com/EyeSeeTea/HMIS-Dictionary/security/code-scanning/69), as "won't fix" (see `SECURITY.md`).
+- **Drop when:** Dependency-Track stops reporting it, or a release outside the range is published. Then `yarn up -R picomatch`.
 
 _(`elliptic@6.6.1` was in this section until 2026-11-09, when the browser polyfills that brought it in were removed, and `deepmerge@4.3.1` was added and removed the same day, with the extractor that brought it in: see `SECURITY.md`.)_
 
