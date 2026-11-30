@@ -672,12 +672,26 @@ test.describe("4. Search", () => {
             await search.table.filter(COLUMNS.name, "");
             await search.table.setPageSize(100);
             await search.table.filter(COLUMNS.type, "program indicator | dataElement");
+            await search.table.sortBy(COLUMNS.type);
             await expect(search.table.rows.first()).toBeVisible();
-            for (const value of new Set(await search.table.columnValues(COLUMNS.type))) {
-                expect(["dataElement", "program indicator"]).toContain(value);
-            }
+            // Sorted by type, so each of the two is at one end of the results
+            const types = await search.table.columnValues(COLUMNS.type);
+            const lastPage = await search.table.pageCount();
+            if (lastPage > 1) await search.table.goToPage(lastPage);
+            types.push(...(await search.table.columnValues(COLUMNS.type)));
+            expect(new Set(types.map(type => type.replace(" (tracker)", "")))).toEqual(
+                new Set(["dataElement", "program indicator"])
+            );
             await search.table.filter(COLUMNS.type, "dataElement");
             await expect(search.table.rows.first()).toContainText("dataElement");
+            // Still sorted by type, so any other one would be at an end
+            const dataElementTypes = await search.table.columnValues(COLUMNS.type);
+            const dataElementPages = await search.table.pageCount();
+            if (dataElementPages > 1) await search.table.goToPage(dataElementPages);
+            dataElementTypes.push(...(await search.table.columnValues(COLUMNS.type)));
+            for (const type of dataElementTypes) {
+                expect(type).toContain("dataElement");
+            }
             await search.searchFor("no-such-object-e2e");
             await expect(search.table.rows).toHaveCount(0);
         });
