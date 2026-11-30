@@ -124,11 +124,9 @@ export async function discoverFixtures(api: Api): Promise<DiscoveredFixtures> {
 }
 
 async function discoverService(api: Api, groupSet: string): Promise<Found | undefined> {
-    const set = await api
-        .get(`organisationUnitGroupSets/${groupSet}`, {
-            fields: "organisationUnitGroups[id,code,displayName]",
-        })
-        .catch(() => undefined);
+    const set = await api.getOptional(`organisationUnitGroupSets/${groupSet}`, {
+        fields: "organisationUnitGroups[id,code,displayName]",
+    });
     const dataSets = await api.list<any>("dataSets", { fields: "attributeValues[value]" });
     const groups = await api.list<any>("indicatorGroups", { fields: "attributeValues[value]" });
     const services = [...(set?.organisationUnitGroups ?? [])]
@@ -326,17 +324,15 @@ async function discoverAttribute(
 ): Promise<string | undefined> {
     const saved = await api.getKey<{ value?: string }>(`metadata_${key}`);
     const id = saved?.value || defaultMetadataIds[key];
-    const attribute = await api
-        .get(`attributes/${id}`, {
-            fields: "id,programAttribute,dataSetAttribute,indicatorGroupAttribute",
-        })
-        .catch(() => undefined);
+    const attribute = await api.getOptional(`attributes/${id}`, {
+        fields: "id,programAttribute,dataSetAttribute,indicatorGroupAttribute",
+    });
     return attribute && applies(attribute) ? id : undefined;
 }
 
 async function discoverAllUsersGroup(api: Api): Promise<string | undefined> {
     const saved = await api.getKey<{ value?: string }>("metadata_allUsersGroup");
     const id = saved?.value || defaultMetadataIds.allUsersGroup;
-    const group = await api.get(`userGroups/${id}`, { fields: "id" }).catch(() => undefined);
+    const group = await api.getOptional(`userGroups/${id}`, { fields: "id" });
     return group ? id : undefined;
 }
