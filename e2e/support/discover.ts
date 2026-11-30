@@ -101,18 +101,10 @@ function countBy(items: { program?: { id: string } }[]): Map<string, number> {
     return counts;
 }
 
-async function getKey<T>(api: Api, key: string): Promise<T | undefined> {
-    return api.getKey<T>(key).catch(() => undefined);
-}
-
-async function listOrEmpty<T>(api: Api, resource: string, params: Record<string, string>) {
-    return api.list<T>(resource, params).catch(() => [] as T[]);
-}
-
 export async function discoverFixtures(api: Api): Promise<DiscoveredFixtures> {
-    const blacklistPrograms = (await getKey<string[]>(api, "blacklist_programs")) ?? [];
-    const blacklistDataSets = (await getKey<string[]>(api, "blacklist_dataSets")) ?? [];
-    const groupSet = (await getKey<{ value?: string }>(api, "setup_organisationUnitGroupSet"))
+    const blacklistPrograms = (await api.getKey<string[]>("blacklist_programs")) ?? [];
+    const blacklistDataSets = (await api.getKey<string[]>("blacklist_dataSets")) ?? [];
+    const groupSet = (await api.getKey<{ value?: string }>("setup_organisationUnitGroupSet"))
         ?.value;
 
     return {
@@ -196,8 +188,8 @@ async function discoverPrograms(api: Api, blacklist: string[]) {
         await api.list<any>("programRuleVariables", { fields: "program[id]" })
     );
     const eventResources = countBy([
-        ...(await listOrEmpty<any>(api, "eventCharts", { fields: "program[id]" })),
-        ...(await listOrEmpty<any>(api, "eventReports", { fields: "program[id]" })),
+        ...(await api.list<any>("eventCharts", { fields: "program[id]" })),
+        ...(await api.list<any>("eventReports", { fields: "program[id]" })),
     ]);
     const indicators = await api.list<any>("indicators", { fields: "numerator,denominator" });
 
@@ -332,7 +324,7 @@ async function discoverAttribute(
     key: keyof typeof defaultMetadataIds,
     applies: (attribute: Record<string, unknown>) => boolean
 ): Promise<string | undefined> {
-    const saved = await getKey<{ value?: string }>(api, `metadata_${key}`);
+    const saved = await api.getKey<{ value?: string }>(`metadata_${key}`);
     const id = saved?.value || defaultMetadataIds[key];
     const attribute = await api
         .get(`attributes/${id}`, {
@@ -343,7 +335,7 @@ async function discoverAttribute(
 }
 
 async function discoverAllUsersGroup(api: Api): Promise<string | undefined> {
-    const saved = await getKey<{ value?: string }>(api, "metadata_allUsersGroup");
+    const saved = await api.getKey<{ value?: string }>("metadata_allUsersGroup");
     const id = saved?.value || defaultMetadataIds.allUsersGroup;
     const group = await api.get(`userGroups/${id}`, { fields: "id" }).catch(() => undefined);
     return group ? id : undefined;
