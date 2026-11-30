@@ -4,6 +4,9 @@ import { hasServiceCode, serviceCode } from "./data";
 
 export type Found = { id: string; name: string };
 
+/** The locales whose service description the editor tests read. */
+export const descriptionLocales = ["es", "fr", "pt", "en"];
+
 /**
  * The objects the tests use, found on the instance by what each scenario needs, so the same suite
  * runs on any instance (MSF, OCA, the seed). A missing one skips the tests that use it.
@@ -13,6 +16,8 @@ export type DiscoveredFixtures = {
     groupSet?: string;
     /** A health service with data sets and indicator groups. */
     service?: Found;
+    /** Like service, with a description in every one of the description locales. */
+    translatedService?: Found;
     dataSets: {
         /** Sections, all of them with data elements, and the fewest elements. */
         small?: Found;
@@ -109,7 +114,7 @@ export async function discoverFixtures(api: Api): Promise<DiscoveredFixtures> {
 
     return {
         groupSet,
-        service: groupSet ? await discoverService(api, groupSet) : undefined,
+        ...(groupSet ? await discoverServices(api, groupSet) : {}),
         dataSets: await discoverDataSets(api, blacklistDataSets),
         programs: await discoverPrograms(api, blacklistPrograms),
         nestedIndicator: await discoverNestedIndicator(api),
@@ -123,9 +128,9 @@ export async function discoverFixtures(api: Api): Promise<DiscoveredFixtures> {
     };
 }
 
-async function discoverService(api: Api, groupSet: string): Promise<Found | undefined> {
+async function discoverServices(api: Api, groupSet: string) {
     const set = await api.getOptional(`organisationUnitGroupSets/${groupSet}`, {
-        fields: "organisationUnitGroups[id,code,displayName]",
+        fields: "organisationUnitGroups[id,code,displayName,translations]",
     });
     const dataSets = await api.list<any>("dataSets", { fields: "attributeValues[value]" });
     const groups = await api.list<any>("indicatorGroups", { fields: "attributeValues[value]" });
@@ -133,7 +138,7 @@ async function discoverService(api: Api, groupSet: string): Promise<Found | unde
         .filter((group: any) => group.code)
         .sort((a: any, b: any) => a.displayName.localeCompare(b.displayName));
 
-    const service = services.find((group: any) => {
+    const withContents = services.filter((group: any) => {
         const code = serviceCode(group.code);
         return (
             code &&
@@ -141,7 +146,19 @@ async function discoverService(api: Api, groupSet: string): Promise<Found | unde
             groups.some(g => hasServiceCode(g.attributeValues, code))
         );
     });
-    return service ? { id: service.id, name: service.displayName } : undefined;
+    const toFound = (group: any): Found | undefined =>
+        group && { id: group.id, name: group.displayName };
+
+    return {
+        service: toFound(withContents[0]),
+        translatedService: toFound(withContents.find(hasEveryDescription)),
+    };
+}
+
+function hasEveryDescription(group: { translations: { locale: string; property: string }[] }) {
+    return descriptionLocales.every(locale =>
+        group.translations.some(t => t.locale === locale && t.property === "DESCRIPTION")
+    );
 }
 
 async function discoverDataSets(api: Api, blacklist: string[]) {

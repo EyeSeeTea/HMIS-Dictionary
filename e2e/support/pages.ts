@@ -48,6 +48,18 @@ export async function headersOf(table: Locator): Promise<string[]> {
     return (await table.locator("thead th").allInnerTexts()).map(text => text.trim());
 }
 
+/** The element shows the whole text of the HTML, ignoring tags and whitespace. */
+export async function expectHtmlText(element: Locator, html: string) {
+    const squash = (text: string | null) => (text ?? "").replace(/\s/g, "");
+    const expected = await element
+        .page()
+        .evaluate(
+            source => new DOMParser().parseFromString(source, "text/html").body.textContent,
+            html
+        );
+    await expect.poll(async () => squash(await element.textContent())).toContain(squash(expected));
+}
+
 export function rowsOf(table: Locator): Locator {
     return table.locator("tbody tr");
 }

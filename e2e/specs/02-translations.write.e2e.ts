@@ -1,7 +1,7 @@
 import { expect, fixtures, test } from "../support/fixtures";
 import { login } from "../support/login";
 import { t } from "../support/i18n";
-import { App, ProgramsPage, SearchPage } from "../support/pages";
+import { App, expectHtmlText, ProgramsPage, SearchPage } from "../support/pages";
 import { readXlsx } from "../support/xlsx";
 
 const tabKeys = [
@@ -97,16 +97,12 @@ test.describe("2. Translations", () => {
         api,
         browser,
     }) => {
-        const { translations } = await api.get(`organisationUnitGroups/${fixtures.service.id}`, {
-            fields: "translations",
-        });
-        const translated = translations.find(
-            (x: any) => x.locale === "es" && x.property === "NAME"
+        const { name, translations } = await api.get(
+            `organisationUnitGroups/${fixtures.translatedService.id}`,
+            { fields: "name,translations" }
         );
-        const description = translations.find(
-            (x: any) => x.locale === "es" && x.property === "DESCRIPTION"
-        );
-        test.skip(!translated && !description, "The chosen service has no Spanish translations");
+        const spanish = (property: string): string | undefined =>
+            translations.find((x: any) => x.locale === "es" && x.property === property)?.value;
         await api.withLocale(
             "es",
             async () => {
@@ -119,20 +115,11 @@ test.describe("2. Translations", () => {
                 const app = new App(page);
                 await app.open("dossiers");
                 await page.waitForLoadState("networkidle");
-                const label = translated?.value ?? fixtures.service.name;
+                // Without a Spanish name DHIS2 gives the untranslated one, not the English one
+                const label = spanish("NAME") ?? name;
                 await page.locator("#drpBoxServices").selectOption({ label });
                 await expect(page.locator("#DossierTitleContainer h1")).toHaveText(label);
-                if (description) {
-                    const start = description.value
-                        .replace(/<[^>]+>/g, " ")
-                        .trim()
-                        .split("&")[0]
-                        .trim()
-                        .split(/\s+/)
-                        .slice(0, 2)
-                        .join(" ");
-                    await expect(page.locator("#dossierDescription")).toContainText(start);
-                }
+                await expectHtmlText(page.locator("#dossierDescription"), spanish("DESCRIPTION")!);
                 await context.close();
             },
             "es"

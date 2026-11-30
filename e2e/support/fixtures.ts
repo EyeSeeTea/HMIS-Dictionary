@@ -116,6 +116,7 @@ export const fixtures = {
         return foundId("groupSet", discovered.groupSet)();
     },
     service: found("service", discovered.service),
+    translatedService: found("translatedService", discovered.translatedService),
     dataSets: {
         small: found("dataSets.small", discovered.dataSets.small),
         noElements: found("dataSets.noElements", discovered.dataSets.noElements),
