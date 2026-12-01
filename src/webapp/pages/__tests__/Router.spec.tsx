@@ -1,41 +1,77 @@
-import { describe, expect, it, beforeEach } from "vitest";
+import { screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 import { createSettings } from "$/domain/entities/__tests__/fixtures";
 import { createUser } from "$/domain/entities/__tests__/userFixtures";
 import { getReactComponent } from "$/utils/tests";
 import { Router } from "$/webapp/pages/Router";
 
-const admins = { id: "adminGroupId", name: "Admins" };
+describe("Router", () => {
+    it.each([
+        ["/search", "Search"],
+        ["/dossiers", "Dossiers"],
+        ["/dossiers/editor", "Dossiers"],
+        ["/dossierPrograms", "Programs"],
+        ["/datasets", "Data Sets"],
+        ["/dossierIndicators", "Indicators"],
+        ["/admin", "Admin"],
+    ])("opens %s on the %s screen", (path, title) => {
+        openApp(path, { admin: true });
 
-function renderAt(hash: string, options: { admin: boolean }) {
-    window.location.hash = hash;
-    return getReactComponent(<Router />, {
-        currentUser: createUser({ userGroups: options.admin ? [admins] : [] }),
-        settings: createSettings(),
+        verifyOpenScreen(path, title);
+    });
+
+    it.each(["/", "/nowhere"])("sends %s, which has no screen, to Search", path => {
+        openApp(path, { admin: true });
+
+        verifyOpenScreen("/search", "Search");
+    });
+
+    it.each(["/admin", "/dossiers/editor"])(
+        "sends users who are not administrators from %s to Search",
+        path => {
+            openApp(path, { admin: false });
+
+            verifyOpenScreen("/search", "Search");
+        }
+    );
+
+    it("lets users who are not administrators read the dossiers", () => {
+        openApp("/dossiers", { admin: false });
+
+        verifyOpenScreen("/dossiers", "Dossiers");
+    });
+
+    it.each(["/dossiers", "/dossiers/editor"])(
+        "sends %s to Search without a health service group set",
+        path => {
+            openApp(path, { admin: true, hasHealthServiceGroupSet: false });
+
+            verifyOpenScreen("/search", "Search");
+        }
+    );
+});
+
+/* Rendering and actions */
+
+function openApp(path: string, options: { admin: boolean; hasHealthServiceGroupSet?: boolean }) {
+    const { admin, hasHealthServiceGroupSet = true } = options;
+    const adminGroup = { id: "adminGroupId", name: "Admins" };
+    window.location.hash = path;
+
+    getReactComponent(<Router />, {
+        currentUser: createUser({ userGroups: admin ? [adminGroup] : [] }),
+        settings: createSettings({
+            adminGroup,
+            healthServiceGroupSet: hasHealthServiceGroupSet
+                ? { id: "groupSetId", name: "Services" }
+                : undefined,
+        }),
     });
 }
 
-describe("Router", () => {
-    beforeEach(() => {
-        window.location.hash = "";
-    });
+/* Verifications */
 
-    it("redirects the root and unknown routes to search", () => {
-        renderAt("#/nowhere", { admin: true });
-
-        expect(window.location.hash).toBe("#/search");
-    });
-
-    it("lets admins open the admin page", () => {
-        renderAt("#/admin", { admin: true });
-
-        expect(window.location.hash).toBe("#/admin");
-    });
-
-    it("sends users that cannot manage away from admin and the editor", () => {
-        renderAt("#/admin", { admin: false });
-        expect(window.location.hash).toBe("#/search");
-
-        renderAt("#/dossiers/editor", { admin: false });
-        expect(window.location.hash).toBe("#/search");
-    });
-});
+function verifyOpenScreen(path: string, title: string) {
+    expect(window.location.hash).toBe(`#${path}`);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(title);
+}
