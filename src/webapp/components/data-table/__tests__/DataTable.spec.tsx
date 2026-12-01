@@ -1,6 +1,10 @@
-import { fireEvent, render, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { DataTable, DataTableColumn } from "$/webapp/components/data-table/DataTable";
+import {
+    DataTable,
+    DataTableColumn,
+    DataTableProps,
+} from "$/webapp/components/data-table/DataTable";
 
 type Row = { id: string; name: string; size: number };
 
@@ -16,92 +20,117 @@ const columns: DataTableColumn<Row>[] = [
     { key: "hidden", header: "Hidden", render: () => "x", visible: false },
 ];
 
-function bodyNames(view: ReturnType<typeof render>): string[] {
-    const [, ...bodyRows] = view.getAllByRole("row");
-    return bodyRows.map(row => within(row).getAllByRole("cell").at(0)?.textContent ?? "");
-}
-
-function sortButton(view: ReturnType<typeof render>, index: number): HTMLElement {
-    const button = view.getAllByRole("button", { name: /sort/i }).at(index);
-    if (!button) throw new Error(`No sort button ${index}`);
-    return button;
-}
+const isCharlie = (row: Row) => row.name === "Charlie";
 
 describe("DataTable", () => {
-    it("shows only visible columns", () => {
-        const view = render(<DataTable rows={rows} columns={columns} getRowId={r => r.id} />);
+    it("shows only the visible columns", () => {
+        renderTable();
 
-        expect(view.queryByText("Hidden")).not.toBeInTheDocument();
-        expect(view.getByText("Size")).toBeInTheDocument();
+        verifyColumnIsShown("Size");
+        verifyColumnIsNotShown("Hidden");
     });
 
-    it("sorts ascending and then descending, case-insensitively", () => {
-        const view = render(<DataTable rows={rows} columns={columns} getRowId={r => r.id} />);
-        const sort = () => fireEvent.click(sortButton(view, 0));
+    it("sorts text ignoring case, ascending first and then descending", () => {
+        renderTable();
 
-        sort();
-        expect(bodyNames(view)).toEqual(["alpha", "Bravo", "Charlie"]);
-        sort();
-        expect(bodyNames(view)).toEqual(["Charlie", "Bravo", "alpha"]);
+        sortBy("name");
+        verifyNames(["alpha", "Bravo", "Charlie"]);
+        sortBy("name");
+
+        verifyNames(["Charlie", "Bravo", "alpha"]);
     });
 
     it("sorts numbers as numbers", () => {
-        const view = render(<DataTable rows={rows} columns={columns} getRowId={r => r.id} />);
+        renderTable();
 
-        fireEvent.click(sortButton(view, 1));
+        sortBy("size");
 
-        expect(bodyNames(view)).toEqual(["Bravo", "Charlie", "alpha"]);
+        verifySizes(["2", "3", "10"]);
     });
 
-    it("shows the empty text with no rows", () => {
-        const view = render(
-            <DataTable rows={[]} columns={columns} getRowId={r => r.id} emptyText="Nothing" />
-        );
+    it("shows the empty text when there are no rows", () => {
+        renderTable({ rows: [], emptyText: "Nothing" });
 
-        expect(view.getByText("Nothing")).toBeInTheDocument();
+        verifyText("Nothing");
     });
 
-    it("paginates", () => {
-        const view = render(
-            <DataTable rows={rows} columns={columns} getRowId={r => r.id} pageSizes={[2, 50]} />
-        );
+    it("shows the rows one page at a time", () => {
+        renderTable({ pageSizes: [2, 50] });
+        verifyNames(["Charlie", "alpha"]);
 
-        expect(bodyNames(view)).toEqual(["Charlie", "alpha"]);
+        goToNextPage();
+
+        verifyNames(["Bravo"]);
     });
 
-    describe("priority rows and changes of rows", () => {
-        const isCharlie = (row: Row) => row.id === "1";
+    it("keeps the priority rows on top, also when sorting by a column", () => {
+        renderTable({ isPriorityRow: isCharlie });
 
-        const table = (
-            onPageRowsChange: (rows: Row[]) => void,
-            isPriorityRow?: typeof isCharlie
-        ) => (
-            <DataTable
-                rows={rows}
-                // A new array of columns each time, as pages do
-                columns={[...columns]}
-                getRowId={row => row.id}
-                isPriorityRow={isPriorityRow}
-                onPageRowsChange={onPageRowsChange}
-            />
-        );
+        sortBy("name");
 
-        it("keeps the priority rows on top, also when sorting by a column", () => {
-            const view = render(table(() => {}, isCharlie));
+        verifyNames(["Charlie", "alpha", "Bravo"]);
+    });
 
-            fireEvent.click(sortButton(view, 0));
+    it("reports the rows once, even when the array of columns is new", () => {
+        const onPageRowsChange = vi.fn();
+        const { renderAgainWithNewColumns } = renderTable({ onPageRowsChange });
 
-            expect(bodyNames(view)).toEqual(["Charlie", "alpha", "Bravo"]);
-        });
+        renderAgainWithNewColumns();
 
-        it("does not report the rows again when only the array of columns is new", () => {
-            const onPageRowsChange = vi.fn();
-            const view = render(table(onPageRowsChange, isCharlie));
-            const calls = onPageRowsChange.mock.calls.length;
-
-            view.rerender(table(onPageRowsChange, isCharlie));
-
-            expect(onPageRowsChange).toHaveBeenCalledTimes(calls);
-        });
+        verifyReportedOnce(onPageRowsChange, rows);
     });
 });
+
+/* Rendering and actions */
+
+function renderTable(props: Partial<DataTableProps<Row>> = {}) {
+    // A new array of columns on each render, as pages do
+    const table = () => (
+        <DataTable rows={rows} columns={[...columns]} getRowId={row => row.id} {...props} />
+    );
+    const view = render(table());
+
+    return { renderAgainWithNewColumns: () => view.rerender(table()) };
+}
+
+function sortBy(column: keyof Row) {
+    const header = screen.getByTestId(`column-${column}`);
+    fireEvent.click(within(header).getByRole("button", { name: /sort/i }));
+}
+
+function goToNextPage() {
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+}
+
+/* Verifications */
+
+function verifyColumnIsShown(header: string) {
+    expect(screen.getByText(header)).toBeInTheDocument();
+}
+
+function verifyColumnIsNotShown(header: string) {
+    expect(screen.queryByText(header)).not.toBeInTheDocument();
+}
+
+function verifyText(text: string) {
+    expect(screen.getByText(text)).toBeInTheDocument();
+}
+
+function verifyNames(names: string[]) {
+    expect(getColumnValues(0)).toEqual(names);
+}
+
+function verifySizes(sizes: string[]) {
+    expect(getColumnValues(1)).toEqual(sizes);
+}
+
+/** The values of a column, from top to bottom, without the header row. */
+function getColumnValues(index: number) {
+    const [, ...bodyRows] = screen.getAllByRole("row");
+    return bodyRows.map(row => within(row).getAllByRole("cell").at(index)?.textContent);
+}
+
+function verifyReportedOnce(onPageRowsChange: (rows: Row[]) => void, expected: Row[]) {
+    expect(onPageRowsChange).toHaveBeenCalledOnce();
+    expect(onPageRowsChange).toHaveBeenCalledWith(expected);
+}
