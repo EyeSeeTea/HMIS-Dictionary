@@ -1,6 +1,7 @@
 import React from "react";
 import { Button } from "@dhis2/ui";
 import { IconLaunch16 } from "@dhis2/ui-icons";
+import { useSnackbar } from "@eyeseetea/d2-ui-components";
 import { Indicator } from "$/domain/entities/Indicator";
 import { ProgramIndicator } from "$/domain/entities/ProgramIndicator";
 import i18n from "$/utils/i18n";
@@ -16,6 +17,7 @@ export type VisualizationLinkProps = {
 export const VisualizationLink: React.FC<VisualizationLinkProps> = React.memo(
     ({ source, variant = "button" }) => {
         const { compositionRoot, baseUrl, settings } = useAppContext();
+        const snackbar = useSnackbar();
         const [saving, setSaving] = React.useState(false);
 
         const open = () => {
@@ -29,6 +31,12 @@ export const VisualizationLink: React.FC<VisualizationLinkProps> = React.memo(
                 error => {
                     setSaving(false);
                     console.error(error);
+                    snackbar.error(
+                        i18n.t("The table could not be opened: {{message}}", {
+                            message: error.message,
+                            nsSeparator: false,
+                        })
+                    );
                 }
             );
         };
