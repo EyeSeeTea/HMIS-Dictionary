@@ -1,31 +1,52 @@
-import { render } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ErrorBoundary } from "$/webapp/components/error-boundary/ErrorBoundary";
 
-const Broken = (): React.ReactElement => {
-    throw new Error("Broken");
-};
-
 describe("ErrorBoundary", () => {
-    it("shows its children when there is no error", () => {
-        const view = render(<ErrorBoundary>Content</ErrorBoundary>);
+    afterEach(() => vi.restoreAllMocks());
 
-        expect(view.getByText("Content")).toBeTruthy();
+    it("shows its content when nothing fails", () => {
+        renderPage(<ErrorBoundary>Content</ErrorBoundary>);
+
+        verifyShown("Content");
     });
 
     it("shows a message instead of what fails, and leaves the rest alone", () => {
-        const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-        const view = render(
+        givenASilentConsole();
+
+        renderPage(
             <>
                 <p>Sibling</p>
                 <ErrorBoundary>
-                    <Broken />
+                    <BrokenContent />
                 </ErrorBoundary>
             </>
         );
 
-        expect(view.getByText("Something went wrong")).toBeTruthy();
-        expect(view.getByText("Sibling")).toBeTruthy();
-        consoleError.mockRestore();
+        verifyShown("Something went wrong");
+        verifyShown("Sibling");
     });
 });
+
+/* Preconditions */
+
+const BrokenContent = (): React.ReactElement => {
+    throw new Error("Broken");
+};
+
+/** Keeps out of the output what React and the boundary log. jsdom still reports the error. */
+function givenASilentConsole() {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+}
+
+/* Rendering and actions */
+
+function renderPage(page: React.ReactElement) {
+    render(page);
+}
+
+/* Verifications */
+
+function verifyShown(text: string) {
+    expect(screen.getByText(text)).toBeInTheDocument();
+}
