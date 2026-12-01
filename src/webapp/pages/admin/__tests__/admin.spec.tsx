@@ -1,121 +1,190 @@
-import { defaultMetadataIds } from "$/domain/entities/MetadataIds";
-import { fireEvent, RenderResult, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
-import { getTestCompositionRoot } from "$/CompositionRoot";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, Mock, vi } from "vitest";
+import { CompositionRoot, getTestCompositionRoot } from "$/CompositionRoot";
 import { createSettings } from "$/domain/entities/__tests__/fixtures";
-import { Future } from "$/domain/entities/generic/Future";
 import { AppSettingsAttrs } from "$/domain/entities/AppSettings";
+import { Future } from "$/domain/entities/generic/Future";
+import { HealthService } from "$/domain/entities/HealthService";
+import { defaultMetadataIds } from "$/domain/entities/MetadataIds";
+import { NamedRef } from "$/domain/entities/Ref";
 import { getReactComponent } from "$/utils/tests";
 import { AdminPage } from "$/webapp/pages/admin/AdminPage";
-
-/** The Angular ids are part of the e2e contract, so they are checked by id. */
-function byId(view: RenderResult, id: string): HTMLElement {
-    // eslint-disable-next-line testing-library/no-node-access
-    const element = view.container.querySelector<HTMLElement>(`#${id}`);
-    if (!element) throw new Error(`No element with id ${id}`);
-    return element;
-}
 
 const success = <T,>(value: T) => Future.success<Error, T>(value);
 
 describe("AdminPage", () => {
-    function setup(options: { codesOk?: boolean } = {}) {
-        const update = vi.fn((_changes: Partial<AppSettingsAttrs>) => success(undefined));
-        const compositionRoot = getTestCompositionRoot({
-            userGroupRepository: {
-                getAll: () =>
-                    success([
-                        { id: "g1", name: "Zeta" },
-                        { id: "g2", name: "Alpha" },
-                    ]),
-                exists: () => success(true),
-            },
-            healthServiceRepository: {
-                getGroupSets: () => success([{ id: "gs1", name: "Services" }]),
-                getHealthServices: () =>
-                    success(
-                        options.codesOk === false
-                            ? []
-                            : [{ id: "h", code: "A_B_C", name: "H" } as never]
-                    ),
-            },
-            attributeRepository: {
-                getAll: () =>
-                    success([
-                        {
-                            id: defaultMetadataIds.healthServiceAttribute,
-                            name: "serviceCode",
-                            dataSetAttribute: true,
-                            indicatorGroupAttribute: true,
-                            dataElementAttribute: false,
-                            programAttribute: false,
-                        },
-                    ]),
-            },
-            metadataListRepository: {
-                getAll: model =>
-                    success(
-                        model === "dataSets"
-                            ? [
-                                  { id: "ds1", name: "Data set 1" },
-                                  { id: "ds2", name: "Data set 2" },
-                              ]
-                            : []
-                    ),
-            },
-            appSettingsRepository: {
-                get: () => success(createSettings()),
-                update,
-            },
-        });
-        const reload = vi.fn();
-        Object.defineProperty(window, "location", {
-            value: { ...window.location, reload },
-            writable: true,
-        });
-        const view = getReactComponent(<AdminPage />, {
-            compositionRoot,
-            settings: createSettings(),
-        });
-        return { view, update, reload };
-    }
+    afterEach(() => vi.unstubAllGlobals());
 
-    it("shows each check as success or error", async () => {
-        const { view } = setup({ codesOk: false });
+    it("tells which dossier configuration checks pass and which fail", async () => {
+        givenAReloadableApp();
+        const { compositionRoot } = givenAnInstance({ healthServices: [] });
+        renderAdmin(compositionRoot);
 
-        await waitFor(() => expect(byId(view, "divOUG")).toHaveAttribute("data-status", "error"));
-        expect(byId(view, "divUG")).toHaveAttribute("data-status", "ok");
-        expect(byId(view, "divA")).toHaveAttribute("data-status", "ok");
+        await verifyCheckFails("healthServiceCodes");
+        verifyCheckPasses("adminGroup");
+        verifyCheckPasses("healthServiceAttribute");
     });
 
-    it("saves a list of ids, chosen by name, on its own and reloads the app", async () => {
-        const { view, update, reload } = setup();
-        const select = await view.findByTestId("ids-submitDS");
-        await waitFor(() => expect(select).not.toHaveTextContent("Loading"));
+    it("saves only the blacklisted data sets, chosen by name, and reloads the app", async () => {
+        const reload = givenAReloadableApp();
+        const { compositionRoot, update } = givenAnInstance({
+            dataSets: [
+                { id: "ds1", name: "Data set 1" },
+                { id: "ds2", name: "Data set 2" },
+            ],
+        });
+        renderAdmin(compositionRoot);
 
-        fireEvent.click(within(select).getByTestId(/input$/));
-        fireEvent.click(await view.findByText("Data set 2"));
-        fireEvent.click(view.getByText("Data set 1"));
-        expect(within(select).getByText("blacklistedDs (not found)")).toBeInTheDocument();
-        fireEvent.click(byId(view, "submitDS"));
+        await chooseBlacklistedDataSets(["Data set 2", "Data set 1"]);
+        verifyBlacklistedDataSetIsShown("blacklistedDs (not found)");
+        submitBlacklistedDataSets();
 
-        await waitFor(() => expect(reload).toHaveBeenCalled());
-        const [changes] = update.mock.calls[0] ?? [];
-        expect(changes?.blacklist?.dataSetIds).toEqual(["blacklistedDs", "ds2", "ds1"]);
-        expect(changes?.blacklist?.tag).toBe("Blacklisted");
+        await verifyAppReloads(reload);
+        verifySavedChanges(update, {
+            blacklist: {
+                ...createSettings().blacklist,
+                dataSetIds: ["blacklistedDs", "ds2", "ds1"],
+            },
+        });
     });
 
-    it("clears a selected setting with None", async () => {
-        const { view, update, reload } = setup();
-        const select = byId(view, "drpBoxAllUsersUG");
-        await waitFor(() => expect(select).toHaveDisplayValue(/not found/));
+    it("clears the group to share tables with, keeping the other metadata settings", async () => {
+        const reload = givenAReloadableApp();
+        const { compositionRoot, update } = givenAnInstance();
+        renderAdmin(compositionRoot);
 
-        fireEvent.change(select, { target: { value: "" } });
-        fireEvent.click(byId(view, "submitAllUsersUG"));
+        await chooseNoSharingGroup();
+        submitSharingGroup();
 
-        await waitFor(() => expect(reload).toHaveBeenCalled());
-        const [changes] = update.mock.calls[0] ?? [];
-        expect(changes?.metadataIds?.allUsersGroup).toBeUndefined();
-        expect(changes?.metadataIds?.icd10Attribute).toBe(defaultMetadataIds.icd10Attribute);
+        await verifyAppReloads(reload);
+        verifySavedChanges(update, {
+            metadataIds: { ...defaultMetadataIds, allUsersGroup: undefined },
+        });
     });
 });
+
+/* Preconditions */
+
+/** The page reloads the app after saving: the reload is replaced until the end of the test. */
+function givenAReloadableApp() {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    return reload;
+}
+
+/** An instance where every dossier configuration check passes, unless told otherwise. */
+function givenAnInstance({
+    healthServices = [HealthService.create({ id: "h", code: "A_B_C", name: "H" })],
+    dataSets = [],
+}: { healthServices?: HealthService[]; dataSets?: NamedRef[] } = {}) {
+    const update = vi.fn((_changes: Partial<AppSettingsAttrs>) => success(undefined));
+    const compositionRoot = getTestCompositionRoot({
+        userGroupRepository: {
+            getAll: () =>
+                success([
+                    { id: "g1", name: "Zeta" },
+                    { id: "g2", name: "Alpha" },
+                ]),
+            exists: () => success(true),
+        },
+        healthServiceRepository: {
+            getGroupSets: () => success([{ id: "gs1", name: "Services" }]),
+            getHealthServices: () => success(healthServices),
+        },
+        attributeRepository: {
+            getAll: () =>
+                success([
+                    {
+                        id: defaultMetadataIds.healthServiceAttribute,
+                        name: "serviceCode",
+                        dataSetAttribute: true,
+                        indicatorGroupAttribute: true,
+                        dataElementAttribute: false,
+                        programAttribute: false,
+                    },
+                ]),
+        },
+        metadataListRepository: {
+            getAll: model => success(model === "dataSets" ? dataSets : []),
+        },
+        appSettingsRepository: {
+            get: () => success(createSettings()),
+            update,
+        },
+    });
+
+    return { compositionRoot, update };
+}
+
+/* Rendering and actions */
+
+function renderAdmin(compositionRoot: CompositionRoot) {
+    getReactComponent(<AdminPage />, { compositionRoot, settings: createSettings() });
+}
+
+async function chooseBlacklistedDataSets(names: string[]) {
+    const select = await screen.findByTestId("ids-submitDS");
+    await waitFor(() => expect(select).not.toHaveTextContent("Loading"));
+    fireEvent.click(within(select).getByTestId(/input$/));
+
+    for (const name of names) {
+        fireEvent.click(await screen.findByText(name));
+    }
+}
+
+function submitBlacklistedDataSets() {
+    fireEvent.click(getById("submitDS"));
+}
+
+/** Waits for the stored group, which is not on the instance, before choosing "None". */
+async function chooseNoSharingGroup() {
+    const select = getById("drpBoxAllUsersUG");
+    await waitFor(() => expect(select).toHaveDisplayValue(/not found/));
+    fireEvent.change(select, { target: { value: "" } });
+}
+
+function submitSharingGroup() {
+    fireEvent.click(getById("submitAllUsersUG"));
+}
+
+/** The Angular ids are part of the e2e contract, so elements are found by id. */
+function getById(id: string): HTMLElement {
+    // eslint-disable-next-line testing-library/no-node-access
+    const element = document.getElementById(id);
+    if (!element) throw new Error(`No element with id ${id}`);
+    return element;
+}
+
+/* Verifications */
+
+type Check = "adminGroup" | "healthServiceCodes" | "healthServiceAttribute";
+
+const checkIds: Record<Check, string> = {
+    adminGroup: "divUG",
+    healthServiceCodes: "divOUG",
+    healthServiceAttribute: "divA",
+};
+
+async function verifyCheckFails(check: Check) {
+    await waitFor(() => expect(getById(checkIds[check])).toHaveAttribute("data-status", "error"));
+}
+
+function verifyCheckPasses(check: Check) {
+    expect(getById(checkIds[check])).toHaveAttribute("data-status", "ok");
+}
+
+function verifyBlacklistedDataSetIsShown(name: string) {
+    expect(within(screen.getByTestId("ids-submitDS")).getByText(name)).toBeInTheDocument();
+}
+
+async function verifyAppReloads(reload: Mock) {
+    await waitFor(() => expect(reload).toHaveBeenCalled());
+}
+
+function verifySavedChanges(
+    update: ReturnType<typeof givenAnInstance>["update"],
+    changes: Partial<AppSettingsAttrs>
+) {
+    expect(update).toHaveBeenCalledOnce();
+    expect(update.mock.calls[0]?.[0]).toEqual(changes);
+}
