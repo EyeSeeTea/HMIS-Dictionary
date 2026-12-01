@@ -1,109 +1,282 @@
-import { fireEvent, render } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
+import { fireEvent, render, RenderResult, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { getTestCompositionRoot } from "$/CompositionRoot";
+import { getTestRepositories } from "$/data/repositories/testRepositories";
 import { layoutDefaults } from "$/domain/entities/layoutDefaults";
-import { HighlightedText, splitByTerms } from "$/webapp/pages/search/HighlightedText";
-import { SearchPanel } from "$/webapp/pages/search/SearchPanel";
-import { defaultVisibleColumns, searchColumnDefs } from "$/webapp/pages/search/searchColumns";
+import { Future } from "$/domain/entities/generic/Future";
+import { LayoutSettings } from "$/domain/entities/LayoutSettings";
+import { SearchDataElementSource } from "$/domain/entities/SearchCatalog";
+import { LayoutSettingsRepository } from "$/domain/repositories/LayoutSettingsRepository";
+import { SearchRepository } from "$/domain/repositories/SearchRepository";
+import { getReactComponent } from "$/utils/tests";
+import { HighlightedText } from "$/webapp/pages/search/HighlightedText";
+import { searchColumnDefs } from "$/webapp/pages/search/searchColumns";
+import { SearchPage } from "$/webapp/pages/search/SearchPage";
 import { columnTexts } from "$/webapp/pages/search/searchTexts";
 
-describe("splitByTerms", () => {
-    it("marks every occurrence, ignoring case", () => {
-        expect(splitByTerms("Malaria and malaria", ["MALARIA"])).toEqual([
-            { text: "Malaria", match: true },
-            { text: " and ", match: false },
-            { text: "malaria", match: true },
-        ]);
+describe("Search", () => {
+    it("shows type, name, short name, description and service name by default", async () => {
+        renderSearch();
+
+        await verifyTableColumns(["Type", "Name", "Short Name", "Description", "Service Name"]);
     });
 
-    it("treats regex characters as literal text", () => {
-        expect(splitByTerms("a.b axb", ["a.b"])).toEqual([
-            { text: "a.b", match: true },
-            { text: " axb", match: false },
-        ]);
+    it("offers a user only the columns that the layout lets them see", async () => {
+        // Codes stay for administrators only, as in the default layout
+        const layout = givenASearchLayoutThatLetsEveryoneSee("id");
+        renderSearch({ layout });
+
+        await showAdvancedColumns();
+
+        verifyColumnsAreOffered(["ID", "Group ID", "Service ID"]);
+        verifyColumnsAreNotOffered(["Code", "Group Code", "Service Code"]);
     });
 
-    it("finds text without accents, and keeps the accents of the text", () => {
-        expect(splitByTerms("Café frío", ["cafe", "FRIO"])).toEqual([
-            { text: "Café", match: true },
-            { text: " ", match: false },
-            { text: "frío", match: true },
-        ]);
+    it("shows only the results that match what is typed", async () => {
+        renderSearch({ results: givenDataElements(["Malaria cases", "Cholera cases"]) });
+        await waitForResults();
+
+        searchFor("cholera");
+
+        verifyResults(["Cholera cases"]);
     });
 
-    it("returns the text as is without terms", () => {
-        expect(splitByTerms("text", [])).toEqual([{ text: "text", match: false }]);
-        expect(splitByTerms("text", [""])).toEqual([{ text: "text", match: false }]);
+    it("offers to clear the filters only when there are some", async () => {
+        renderSearch({ results: givenDataElements(["Malaria cases"]) });
+        await waitForResults();
+        verifyClearingIsNotOffered();
+
+        filterByName("malaria");
+
+        verifyClearingIsOffered();
     });
 
-    it("renders marks", () => {
-        const view = render(<HighlightedText text="Cholera outbreak" terms={["cholera"]} />);
+    it("clears both the search and the column filters", async () => {
+        renderSearch({ results: givenDataElements(["Malaria cases", "Cholera deaths"]) });
+        await waitForResults();
+        searchFor("cholera");
+        filterByName("deaths");
 
-        expect(view.getByText("Cholera").tagName).toBe("MARK");
-    });
-});
+        clearFilters();
 
-describe("searchColumnDefs", () => {
-    it("has one definition for every column of the search layout, and the other way round", () => {
-        const fromLayout = layoutDefaults.search.flatMap(section =>
-            section.columns.map(column => `${section.key}.${column.key}`)
-        );
-        const fromDefs = searchColumnDefs.map(def => `${def.section}.${def.layoutColumn}`);
-
-        expect(fromDefs.sort()).toEqual(fromLayout.sort());
-    });
-
-    it("has a title and a help text for every column", () => {
-        searchColumnDefs.forEach(def => {
-            expect(columnTexts[def.key].title()).not.toBe("");
-            expect(columnTexts[def.key].help()).not.toBe("");
-        });
-    });
-
-    it("shows type, name, short name, description and service name by default", () => {
-        expect(defaultVisibleColumns).toEqual([
-            "object_type",
-            "object_name",
-            "object_shortName",
-            "object_description",
-            "service_name",
-        ]);
+        verifyFiltersAreEmpty();
+        verifyResults(["Malaria cases", "Cholera deaths"]);
     });
 });
 
-describe("SearchPanel", () => {
-    const setup = (hasFilters: boolean) => {
-        const onGlobalTermChange = vi.fn();
-        const onClear = vi.fn();
-        const view = render(
-            <SearchPanel
-                globalTerm=""
-                onGlobalTermChange={onGlobalTermChange}
-                showFilters
-                onShowFiltersChange={() => {}}
-                hasFilters={hasFilters}
-                onClear={onClear}
-            />
-        );
-        return { view, onGlobalTermChange, onClear };
+describe("Search highlighting", () => {
+    it("highlights every occurrence of a term, ignoring case", () => {
+        const view = renderText("Malaria and malaria", ["MALARIA"]);
+
+        verifyHighlighted(["Malaria", "malaria"]);
+        verifyShownText(view, "Malaria and malaria");
+    });
+
+    it("takes a term as literal text, not as a pattern", () => {
+        const view = renderText("a.b axb", ["a.b"]);
+
+        verifyHighlighted(["a.b"]);
+        verifyShownText(view, "a.b axb");
+    });
+
+    it("finds terms without their accents, and keeps the accents of the text", () => {
+        const view = renderText("Café frío", ["cafe", "FRIO"]);
+
+        verifyHighlighted(["Café", "frío"]);
+        verifyShownText(view, "Café frío");
+    });
+
+    it("ignores the accents of a term", () => {
+        renderText("Malaria", ["Malária"]);
+
+        verifyHighlighted(["Malaria"]);
+    });
+
+    it.each([
+        ["without terms", []],
+        ["with an empty term", [""]],
+    ])("highlights nothing %s", (_case, terms) => {
+        const view = renderText("text", terms);
+
+        verifyHighlighted([]);
+        verifyShownText(view, "text");
+    });
+});
+
+describe("Search columns and layout settings", () => {
+    it("have the same columns, so each one of the table can be configured", () => {
+        expect(getTableColumnKeys()).toEqual(getLayoutColumnKeys());
+    });
+
+    it("give every column a title and a help text", () => {
+        expect(getColumnsWithoutTexts()).toEqual([]);
+    });
+});
+
+/* Preconditions */
+
+function givenDataElements(names: string[]): SearchRepository {
+    const dataElements = names.map(
+        (name): SearchDataElementSource => ({
+            id: name,
+            name,
+            domain: "aggregate",
+            code: "",
+            shortName: "",
+            formName: "",
+            description: "",
+            attributeValues: [],
+            groupIds: [],
+            groupNames: [],
+            dataSets: [],
+        })
+    );
+
+    return {
+        ...getTestRepositories().searchRepository,
+        getDataElements: () => Future.success(dataElements),
     };
+}
 
-    it("reports the term as you type", () => {
-        const { view, onGlobalTermChange } = setup(false);
+/** In every section of the layout, the column with this key is for everyone. */
+function givenASearchLayoutThatLetsEveryoneSee(columnKey: string): LayoutSettingsRepository {
+    const defaults = LayoutSettings.defaults("search", undefined);
+    const sections = defaults.sections.map(section => ({
+        ...section,
+        columns: section.columns.map(column =>
+            column.key === columnKey ? { ...column, access: "everyone" as const } : column
+        ),
+    }));
+    const layout = defaults.update(sections, []);
 
-        fireEvent.change(view.getByRole("textbox"), { target: { value: "hiv" } });
+    return {
+        ...getTestRepositories().layoutSettingsRepository,
+        get: () => Future.success(layout),
+    };
+}
 
-        expect(onGlobalTermChange).toHaveBeenCalledWith("hiv");
+/* Rendering and actions */
+
+/** Renders the screen for a user who is not an administrator. */
+function renderSearch(
+    options: { results?: SearchRepository; layout?: LayoutSettingsRepository } = {}
+) {
+    const { searchRepository, layoutSettingsRepository } = getTestRepositories();
+    const compositionRoot = getTestCompositionRoot({
+        searchRepository: options.results ?? searchRepository,
+        layoutSettingsRepository: options.layout ?? layoutSettingsRepository,
     });
 
-    it("disables Clear filters without filters, and clears otherwise", () => {
-        expect(setup(false).view.getByRole("button", { name: "Clear filters" })).toBeDisabled();
-    });
+    getReactComponent(
+        <MemoryRouter>
+            <SearchPage />
+        </MemoryRouter>,
+        { compositionRoot }
+    );
+}
 
-    it("clears when there are filters", () => {
-        const { view, onClear } = setup(true);
+function renderText(text: string, terms: string[]) {
+    return render(<HighlightedText text={text} terms={terms} />);
+}
 
-        fireEvent.click(view.getByRole("button", { name: "Clear filters" }));
+async function showAdvancedColumns() {
+    fireEvent.click(screen.getByRole("button", { name: /Manage Columns/ }));
+    fireEvent.click(await screen.findByRole("link", { name: "Show / Hide advanced columns" }));
+}
 
-        expect(onClear).toHaveBeenCalled();
-    });
-});
+async function waitForResults() {
+    await screen.findByTestId("column-object_name");
+}
+
+function searchFor(term: string) {
+    fireEvent.change(getSearchInput(), { target: { value: term } });
+}
+
+function filterByName(term: string) {
+    fireEvent.change(getNameFilterInput(), { target: { value: term } });
+}
+
+function clearFilters() {
+    fireEvent.click(getClearButton());
+}
+
+function getSearchInput() {
+    return screen.getByPlaceholderText("Type here...");
+}
+
+function getNameFilterInput() {
+    return within(screen.getByTestId("filter-object_name")).getByRole("textbox");
+}
+
+function getClearButton() {
+    return screen.getByRole("button", { name: "Clear filters" });
+}
+
+/* Verifications */
+
+async function verifyTableColumns(titles: string[]) {
+    await waitForResults();
+    const headers = screen.getAllByTestId(/^column-/).map(header => header.textContent);
+    expect(headers).toEqual(titles);
+}
+
+function verifyColumnsAreOffered(titles: string[]) {
+    titles.forEach(title => expect(queryColumnCheckbox(title)).toBeInTheDocument());
+}
+
+function verifyColumnsAreNotOffered(titles: string[]) {
+    titles.forEach(title => expect(queryColumnCheckbox(title)).not.toBeInTheDocument());
+}
+
+/** The name of a checkbox of the column selector starts with the title of its column. */
+function queryColumnCheckbox(title: string) {
+    return screen.queryByRole("checkbox", { name: new RegExp(`^${title}`) });
+}
+
+/** The names in the results, from top to bottom. */
+function verifyResults(names: string[]) {
+    const [_titles, _filters, ...resultRows] = screen.getAllByRole("row");
+    const shown = resultRows.map(row => within(row).getAllByRole("cell").at(1)?.textContent);
+    expect(shown).toEqual(names);
+}
+
+function verifyClearingIsOffered() {
+    expect(getClearButton()).toBeEnabled();
+}
+
+function verifyClearingIsNotOffered() {
+    expect(getClearButton()).toBeDisabled();
+}
+
+function verifyFiltersAreEmpty() {
+    expect(getSearchInput()).toHaveValue("");
+    expect(getNameFilterInput()).toHaveValue("");
+}
+
+function verifyShownText(view: RenderResult, text: string) {
+    expect(view.container.textContent).toBe(text);
+}
+
+function verifyHighlighted(texts: string[]) {
+    const marks = screen.queryAllByText((_content, element) => element?.tagName === "MARK");
+    expect(marks.map(mark => mark.textContent)).toEqual(texts);
+}
+
+/* The columns of the table and of the layout settings, as "section.column" */
+
+function getTableColumnKeys() {
+    return searchColumnDefs.map(column => `${column.section}.${column.layoutColumn}`).sort();
+}
+
+function getLayoutColumnKeys() {
+    return layoutDefaults.search
+        .flatMap(section => section.columns.map(column => `${section.key}.${column.key}`))
+        .sort();
+}
+
+function getColumnsWithoutTexts() {
+    return searchColumnDefs
+        .map(column => column.key)
+        .filter(key => !columnTexts[key].title() || !columnTexts[key].help());
+}
