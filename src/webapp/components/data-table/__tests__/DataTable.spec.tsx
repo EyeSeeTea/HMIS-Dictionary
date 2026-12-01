@@ -63,7 +63,7 @@ describe("DataTable", () => {
         verifyNames(["Bravo"]);
     });
 
-    it("keeps the priority rows on top, also when sorting by a column", () => {
+    it("keeps the priority rows on top when sorting by a column", () => {
         renderTable({ isPriorityRow: isCharlie });
 
         sortBy("name");
@@ -72,7 +72,7 @@ describe("DataTable", () => {
     });
 
     it("reports the rows once, even when the array of columns is new", () => {
-        const onPageRowsChange = vi.fn();
+        const onPageRowsChange = givenARowsListener();
         const { renderAgainWithNewColumns } = renderTable({ onPageRowsChange });
 
         renderAgainWithNewColumns();
@@ -80,6 +80,12 @@ describe("DataTable", () => {
         verifyReportedOnce(onPageRowsChange, rows);
     });
 });
+
+/* Preconditions */
+
+function givenARowsListener() {
+    return vi.fn((_rows: Row[]) => undefined);
+}
 
 /* Rendering and actions */
 
