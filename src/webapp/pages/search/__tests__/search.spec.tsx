@@ -33,6 +33,14 @@ describe("Search", () => {
         verifyColumnsAreNotOffered(["Code", "Group Code", "Service Code"]);
     });
 
+    it("shows no columns until the permissions are loaded", async () => {
+        renderSearch({ layout: givenPermissionsStillLoading() });
+
+        await waitForTable();
+
+        verifyNoTableColumns();
+    });
+
     it("shows only the results that match what is typed", async () => {
         renderSearch({ results: givenDataElements(["Malaria cases", "Cholera cases"]) });
         await waitForResults();
@@ -156,6 +164,14 @@ function givenASearchLayoutThatLetsEveryoneSee(columnKey: string): LayoutSetting
     };
 }
 
+/** The layout settings are asked for, and never arrive. */
+function givenPermissionsStillLoading(): LayoutSettingsRepository {
+    return {
+        ...getTestRepositories().layoutSettingsRepository,
+        get: () => Future.fromComputation(() => () => {}),
+    };
+}
+
 /* Rendering and actions */
 
 /** Renders the screen for a user who is not an administrator. */
@@ -189,6 +205,10 @@ async function waitForResults() {
     await screen.findByTestId("column-object_name");
 }
 
+async function waitForTable() {
+    await screen.findByTestId("data-table");
+}
+
 function searchFor(term: string) {
     fireEvent.change(getSearchInput(), { target: { value: term } });
 }
@@ -219,6 +239,10 @@ async function verifyTableColumns(titles: string[]) {
     await waitForResults();
     const headers = screen.getAllByTestId(/^column-/).map(header => header.textContent);
     expect(headers).toEqual(titles);
+}
+
+function verifyNoTableColumns() {
+    expect(screen.queryAllByTestId(/^column-/)).toEqual([]);
 }
 
 function verifyColumnsAreOffered(titles: string[]) {

@@ -50,6 +50,15 @@ describe("Data Sets", () => {
         verifySectionIsNotShown("Cases");
     });
 
+    it("shows no sections until the permissions are loaded", async () => {
+        const layout = givenPermissionsStillLoading();
+        const sections = [givenASection("Cases", [givenADataElement("Malaria cases")])];
+
+        await chooseDataSet({ sections, layout });
+
+        verifySectionIsNotShown("Cases");
+    });
+
     it("spans each category combination over the rows of its categories", async () => {
         const combo = givenACategoryCombo("Age and sex", [
             { name: "Age", items: ["<5", ">=5"] },
@@ -125,15 +134,31 @@ function givenADataSetsLayout(
     };
 }
 
+/** The layout settings are asked for, and never arrive. */
+function givenPermissionsStillLoading(): LayoutSettingsRepository {
+    return {
+        ...getTestRepositories().layoutSettingsRepository,
+        get: () => Future.fromComputation(() => () => {}),
+    };
+}
+
 /* Rendering and actions */
 
-/** Opens the screen, as an administrator by default, and chooses the only data set. */
-async function openDataSet(options: {
+type DataSetOptions = {
     sections: DataSetSection[];
     combos?: CategoryCombo[];
     layout?: LayoutSettingsRepository;
     admin?: boolean;
-}) {
+};
+
+/** Chooses the data set and waits until all of it has loaded. */
+async function openDataSet(options: DataSetOptions) {
+    await chooseDataSet(options);
+    await waitFor(() => expect(screen.queryByTestId("loading-banner")).not.toBeInTheDocument());
+}
+
+/** Opens the screen, as an administrator by default, and chooses the only data set. */
+async function chooseDataSet(options: DataSetOptions) {
     const {
         sections,
         combos = [],
@@ -175,7 +200,6 @@ async function openDataSet(options: {
     await screen.findByRole("option", { name: dataSet.name });
     fireEvent.change(screen.getByRole("combobox"), { target: { value: dataSet.id } });
     await screen.findByRole("heading", { level: 1, name: dataSet.name });
-    await waitFor(() => expect(screen.queryByTestId("loading-banner")).not.toBeInTheDocument());
 }
 
 function getSection(name: string) {
