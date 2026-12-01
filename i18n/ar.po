@@ -672,11 +672,14 @@ msgid ""
 "analytics."
 msgstr "يحدد الاسم المختصر لعنصر البيانات، المستخدم في العروض المدمجة والتحليلات."
 
-msgid "Save"
-msgstr "حفظ"
+msgid "The description could not be loaded"
+msgstr "تعذر تحميل الوصف"
 
 msgid "Back to reader"
 msgstr "العودة إلى القارئ"
+
+msgid "Save"
+msgstr "حفظ"
 
 msgid "Edit"
 msgstr "تحرير"

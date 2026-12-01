@@ -705,11 +705,14 @@ msgstr ""
 "Define el nombre corto del elemento de datos, utilizado en pantallas "
 "compactas y análisis."
 
-msgid "Save"
-msgstr "Guardar"
+msgid "The description could not be loaded"
+msgstr "No se pudo cargar la descripción"
 
 msgid "Back to reader"
 msgstr "Volver al lector"
+
+msgid "Save"
+msgstr "Guardar"
 
 msgid "Edit"
 msgstr "Editar"

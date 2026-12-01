@@ -2,9 +2,11 @@ import { MemoryRouter } from "react-router-dom";
 import { fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { getTestCompositionRoot } from "$/CompositionRoot";
-import { Future } from "$/domain/entities/generic/Future";
+import { getTestRepositories } from "$/data/repositories/testRepositories";
+import { Future, FutureData } from "$/domain/entities/generic/Future";
 import { HealthService } from "$/domain/entities/HealthService";
 import { HealthServiceTranslations } from "$/domain/entities/HealthServiceTranslations";
+import { HealthServiceTextRepository } from "$/domain/repositories/HealthServiceTextRepository";
 import { getReactComponent } from "$/utils/tests";
 import { toSupportedLocale } from "$/webapp/utils/locale";
 import { DossierEditor } from "$/webapp/pages/dossiers/DossierEditor";
@@ -126,15 +128,18 @@ describe("DossierReader", () => {
 });
 
 describe("DossierEditor", () => {
-    function setup(save: () => ReturnType<typeof success<void>>) {
+    function setup({
+        getText = () => success("<p>Original</p>"),
+        save = () => success(undefined),
+    }: {
+        getText?: HealthServiceTextRepository["getText"];
+        save?: () => FutureData<void>;
+    } = {}) {
         const saveTranslations = vi.fn((_translations: HealthServiceTranslations) => save());
         const compositionRoot = getTestCompositionRoot({
             healthServiceTextRepository: {
-                getText: () => success("<p>Original</p>"),
-                getTranslations: id =>
-                    success(
-                        HealthServiceTranslations.create({ healthServiceId: id, translations: [] })
-                    ),
+                ...getTestRepositories().healthServiceTextRepository,
+                getText,
                 saveTranslations,
             },
         });
@@ -148,7 +153,7 @@ describe("DossierEditor", () => {
     }
 
     it("starts clean, turns dirty on edit and saved after saving under the selected language", async () => {
-        const { view, saveTranslations } = setup(() => success(undefined));
+        const { view, saveTranslations } = setup();
         const editor = await view.findByLabelText("editor");
         const save = view.getByRole("button", { name: "Save" });
         expect(save).toHaveAttribute("data-state", "idle");
@@ -166,7 +171,7 @@ describe("DossierEditor", () => {
     });
 
     it("does not show the saved state when saving fails", async () => {
-        const { view } = setup(() => Future.error(new Error("fail")));
+        const { view } = setup({ save: () => Future.error(new Error("fail")) });
         const editor = await view.findByLabelText("editor");
 
         const save = view.getByRole("button", { name: "Save" });
@@ -175,5 +180,13 @@ describe("DossierEditor", () => {
         fireEvent.click(save);
 
         await waitFor(() => expect(save).toHaveAttribute("data-state", "error"));
+    });
+
+    it("titles a failed load as a load error, with its reason", async () => {
+        const { view } = setup({ getText: () => Future.error(new Error("Network error")) });
+
+        expect(await view.findByText("The description could not be loaded")).toBeInTheDocument();
+        expect(view.getByText("Network error")).toBeInTheDocument();
+        expect(view.getByRole("button", { name: "Save" })).toBeDisabled();
     });
 });

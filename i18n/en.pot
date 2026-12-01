@@ -620,10 +620,13 @@ msgid ""
 "analytics."
 msgstr ""
 
-msgid "Save"
+msgid "The description could not be loaded"
 msgstr ""
 
 msgid "Back to reader"
+msgstr ""
+
+msgid "Save"
 msgstr ""
 
 msgid "Edit"
