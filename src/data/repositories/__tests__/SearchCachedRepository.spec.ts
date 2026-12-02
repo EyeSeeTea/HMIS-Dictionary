@@ -6,43 +6,23 @@ import { SearchRepository } from "$/domain/repositories/SearchRepository";
 import { NamedRef } from "$/domain/entities/Ref";
 import { Future } from "$/domain/entities/generic/Future";
 
-const success = <T>(value: T) => Future.success<Error, T>(value);
 const day = 24 * 60 * 60 * 1000;
-
-function givenCachedCategoryOptions() {
-    const entries = new Map<string, CacheEntry>();
-    const cache: MetadataCache = {
-        get: key => success(entries.get(key)),
-        set: (key, entry) => {
-            entries.set(key, entry);
-            return success(undefined);
-        },
-    };
-    const inner = givenCategoryOptions([{ id: "co", name: "Option" }]);
-    const state = { signature: "s1", now: 1000 };
-    const repository = new SearchCachedRepository(
-        instance(inner),
-        () => success(state.signature),
-        cache,
-        () => state.now
-    );
-
-    return { repository, inner, state };
-}
 
 describe("SearchCachedRepository", () => {
     it("loads from the server once, while the signature is the same", async () => {
-        const { repository, inner } = givenCachedCategoryOptions();
+        const options = [{ id: "co", name: "Option" }];
+        const { repository, inner } = givenCachedCategoryOptions(options, "s1");
 
         const first = await repository.getCategoryOptions().toPromise();
         const second = await repository.getCategoryOptions().toPromise();
 
-        expect(second).toEqual(first);
+        expect(first).toEqual(options);
+        expect(second).toEqual(options);
         verify(inner.getCategoryOptions()).once();
     });
 
     it("loads again when the signature changes", async () => {
-        const { repository, inner, state } = givenCachedCategoryOptions();
+        const { repository, inner, state } = givenCachedCategoryOptions([], "s1");
 
         await repository.getCategoryOptions().toPromise();
         state.signature = "s2";
@@ -52,7 +32,7 @@ describe("SearchCachedRepository", () => {
     });
 
     it("loads again when the entry is too old", async () => {
-        const { repository, inner, state } = givenCachedCategoryOptions();
+        const { repository, inner, state } = givenCachedCategoryOptions([], "s1");
 
         await repository.getCategoryOptions().toPromise();
         state.now += day + 1;
@@ -81,3 +61,26 @@ function givenCategoryOptions(options: NamedRef[]) {
     when(repository.getCategoryOptions()).thenReturn(success(options));
     return repository;
 }
+
+function givenCachedCategoryOptions(options: NamedRef[], signature: string) {
+    const entries = new Map<string, CacheEntry>();
+    const cache: MetadataCache = {
+        get: key => success(entries.get(key)),
+        set: (key, entry) => {
+            entries.set(key, entry);
+            return success(undefined);
+        },
+    };
+    const inner = givenCategoryOptions(options);
+    const state = { signature, now: 1000 };
+    const repository = new SearchCachedRepository(
+        instance(inner),
+        () => success(state.signature),
+        cache,
+        () => state.now
+    );
+
+    return { repository, inner, state };
+}
+
+const success = <T>(value: T) => Future.success<Error, T>(value);

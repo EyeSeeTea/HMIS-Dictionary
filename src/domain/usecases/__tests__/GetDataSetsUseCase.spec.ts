@@ -6,30 +6,48 @@ import { GetDataSetsUseCase } from "$/domain/usecases/GetDataSetsUseCase";
 import { OrgUnitRepository } from "$/domain/repositories/OrgUnitRepository";
 import { success } from "./useCaseFixtures";
 
-const settings = createSettings();
-
 describe("GetDataSetsUseCase", () => {
     it("limits the list to the org units of the user only when the setting is on", async () => {
-        const { useCase, dataSets } = givenDataSetsForOrgUnits(["root"]);
+        const rootId = "root";
+        const { useCase, dataSets } = givenDataSetsForOrgUnits([rootId]);
+        const excludedDataSetId = "excluded";
+        const settings = givenDataSetExclusion(excludedDataSetId, {
+            limitSelectorsToUserOrgUnits: true,
+        });
 
-        await useCase.execute(createSettings({ limitSelectorsToUserOrgUnits: true })).toPromise();
+        await useCase.execute(settings).toPromise();
 
         verify(
-            dataSets.getAllInOrgUnits(deepEqual(["blacklistedDs"]), deepEqual(["root"]))
+            dataSets.getAllInOrgUnits(deepEqual([excludedDataSetId]), deepEqual([rootId]))
         ).called();
         verify(dataSets.getAll(anything())).never();
     });
 
     it("excludes blacklisted data sets, unless linked by name", async () => {
+        const excludedDataSetId = "excluded";
+        const settings = givenDataSetExclusion(excludedDataSetId, {
+            limitSelectorsToUserOrgUnits: false,
+        });
         const { useCase, dataSets } = givenDataSetsForOrgUnits([]);
 
         await useCase.execute(settings).toPromise();
-        verify(dataSets.getAll(deepEqual(["blacklistedDs"]))).called();
+        verify(dataSets.getAll(deepEqual([excludedDataSetId]))).called();
 
         await useCase.execute(settings, { name: "Linked" }).toPromise();
         verify(dataSets.getByName("Linked")).called();
     });
 });
+
+function givenDataSetExclusion(
+    excludedDataSetId: string,
+    { limitSelectorsToUserOrgUnits }: { limitSelectorsToUserOrgUnits: boolean }
+) {
+    const { blacklist } = createSettings();
+    return createSettings({
+        blacklist: { ...blacklist, dataSetIds: [excludedDataSetId] },
+        limitSelectorsToUserOrgUnits,
+    });
+}
 
 function givenDataSetsForOrgUnits(rootIds: string[]) {
     const dataSets = imock<DataSetRepository>();

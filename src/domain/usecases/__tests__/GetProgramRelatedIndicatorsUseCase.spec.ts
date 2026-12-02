@@ -12,25 +12,32 @@ import { IndicatorRepository } from "$/domain/repositories/IndicatorRepository";
 import { GetProgramRelatedIndicatorsUseCase } from "$/domain/usecases/GetProgramRelatedIndicatorsUseCase";
 import { success, program } from "./useCaseFixtures";
 
-const settings = createSettings();
-
-const user = createUser();
-
-const context = { user, settings };
-
-const formula = (expression: string) => IndicatorFormula.create({ expression });
-
 describe("GetProgramRelatedIndicatorsUseCase", () => {
     it("GetProgramRelatedIndicators keeps visible ones referencing the program", async () => {
+        const currentProgram = { ...program, id: "p1" };
+        const programIndicator = createProgramIndicator({ id: "pi1" });
+        const excludedGroup = "excluded";
+        const { blacklist } = createSettings();
+        const context = {
+            user: createUser(),
+            settings: createSettings({
+                blacklist: { ...blacklist, indicatorGroupIds: [excludedGroup] },
+            }),
+        };
         const indicators = [
             createIndicator({ id: "byProgram", numerator: formula("D{p1.de}") }),
             createIndicator({ id: "byIndicator", denominator: formula("I{pi1}") }),
             createIndicator({ id: "other", numerator: formula("D{p2.de}") }),
+            createIndicator({
+                id: "excluded",
+                numerator: formula("D{p1.de}"),
+                groupIds: [excludedGroup],
+            }),
         ];
-        const repository = givenIndicators(indicators);
+        const useCase = givenIndicators(indicators);
 
-        const result = await new GetProgramRelatedIndicatorsUseCase(repository)
-            .execute(program, [createProgramIndicator({ id: "pi1" })], context)
+        const result = await useCase
+            .execute(currentProgram, [programIndicator], context)
             .toPromise();
 
         expect(result.map(indicator => indicator.id)).toEqual(["byProgram", "byIndicator"]);
@@ -40,5 +47,7 @@ describe("GetProgramRelatedIndicatorsUseCase", () => {
 function givenIndicators(values: Indicator[]) {
     const repository = imock<IndicatorRepository>();
     when(repository.getForPrograms()).thenReturn(success(values));
-    return instance(repository);
+    return new GetProgramRelatedIndicatorsUseCase(instance(repository));
 }
+
+const formula = (expression: string) => IndicatorFormula.create({ expression });

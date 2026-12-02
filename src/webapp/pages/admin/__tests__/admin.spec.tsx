@@ -12,24 +12,44 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CompositionRoot } from "$/CompositionRoot";
 import { getTestCompositionRoot } from "$/tests/getTestCompositionRoot";
 import { createSettings } from "$/domain/entities/__tests__/fixtures";
-import { AppSettingsAttrs } from "$/domain/entities/AppSettings";
+import { AppSettings, AppSettingsAttrs } from "$/domain/entities/AppSettings";
 import { Future } from "$/domain/entities/generic/Future";
 import { HealthService } from "$/domain/entities/HealthService";
+import { Attribute } from "$/domain/entities/DossierConfigStatus";
 import { defaultMetadataIds } from "$/domain/entities/MetadataIds";
 import { AppSettingsRepository } from "$/domain/repositories/AppSettingsRepository";
 import { NamedRef } from "$/domain/entities/Ref";
 import { getReactComponent } from "$/utils/tests";
 import { AdminPage } from "$/webapp/pages/admin/AdminPage";
 
-const success = <T,>(value: T) => Future.success<Error, T>(value);
+type Check = "adminGroup" | "healthServiceCodes" | "healthServiceAttribute";
 
 describe("AdminPage", () => {
     afterEach(() => vi.unstubAllGlobals());
 
     it("tells which dossier configuration checks pass and which fail", async () => {
         givenAReloadableApp();
-        const { compositionRoot } = givenAnInstance({ healthServices: [] });
-        renderAdmin(compositionRoot);
+        const serviceAttributeId = "service-code";
+        const appSettings = createSettings({
+            adminGroup: { id: "admins", name: "Admins" },
+            healthServiceGroupSet: { id: "services", name: "Services" },
+            dossierConfigComplete: false,
+            metadataIds: { ...defaultMetadataIds, healthServiceAttribute: serviceAttributeId },
+        });
+        const { compositionRoot } = givenAnInstance(appSettings, {
+            healthServices: [],
+            attributes: [
+                {
+                    id: serviceAttributeId,
+                    name: "Service code",
+                    dataSetAttribute: true,
+                    indicatorGroupAttribute: true,
+                    dataElementAttribute: false,
+                    programAttribute: false,
+                },
+            ],
+        });
+        renderAdmin(compositionRoot, appSettings);
 
         await verifyCheckFails("healthServiceCodes");
         verifyCheckPasses("adminGroup");
@@ -38,38 +58,45 @@ describe("AdminPage", () => {
 
     it("saves only the blacklisted data sets, chosen by name, and reloads the app", async () => {
         const reload = givenAReloadableApp();
-        const { compositionRoot, settings } = givenAnInstance({
+        const missingDataSetId = "missing-data-set";
+        const blacklist = { ...createSettings().blacklist, dataSetIds: [missingDataSetId] };
+        const appSettings = createSettings({ blacklist, dossierConfigComplete: false });
+        const { compositionRoot, settings } = givenAnInstance(appSettings, {
             dataSets: [
                 { id: "ds1", name: "Data set 1" },
                 { id: "ds2", name: "Data set 2" },
             ],
         });
-        renderAdmin(compositionRoot);
+        renderAdmin(compositionRoot, appSettings);
 
         await chooseBlacklistedDataSets(["Data set 2", "Data set 1"]);
-        verifyBlacklistedDataSetIsShown("blacklistedDs (not found)");
+        verifyBlacklistedDataSetIsShown(`${missingDataSetId} (not found)`);
         submitBlacklistedDataSets();
 
         await verifyAppReloads(reload);
         verifySavedChanges(settings, {
             blacklist: {
-                ...createSettings().blacklist,
-                dataSetIds: ["blacklistedDs", "ds2", "ds1"],
+                ...blacklist,
+                dataSetIds: [missingDataSetId, "ds2", "ds1"],
             },
         });
     });
 
     it("clears the group to share tables with, keeping the other metadata settings", async () => {
         const reload = givenAReloadableApp();
-        const { compositionRoot, settings } = givenAnInstance();
-        renderAdmin(compositionRoot);
+        const metadataIds = { ...defaultMetadataIds, allUsersGroup: "missing-sharing-group" };
+        const appSettings = createSettings({ metadataIds, dossierConfigComplete: false });
+        const { compositionRoot, settings } = givenAnInstance(appSettings, {
+            userGroups: [{ id: "other-group", name: "Other group" }],
+        });
+        renderAdmin(compositionRoot, appSettings);
 
         await chooseNoSharingGroup();
         submitSharingGroup();
 
         await verifyAppReloads(reload);
         verifySavedChanges(settings, {
-            metadataIds: { ...defaultMetadataIds, allUsersGroup: undefined },
+            metadataIds: { ...metadataIds, allUsersGroup: undefined },
         });
     });
 });
@@ -83,21 +110,26 @@ function givenAReloadableApp() {
     return reload;
 }
 
-/** An instance where every dossier configuration check passes, unless told otherwise. */
-function givenAnInstance({
-    healthServices = [HealthService.create({ id: "h", code: "A_B_C", name: "H" })],
-    dataSets = [],
-}: { healthServices?: HealthService[]; dataSets?: NamedRef[] } = {}) {
+function givenAnInstance(
+    appSettings: AppSettings,
+    {
+        healthServices = [],
+        dataSets = [],
+        attributes = [],
+        userGroups = [],
+    }: {
+        healthServices?: HealthService[];
+        dataSets?: NamedRef[];
+        attributes?: Attribute[];
+        userGroups?: NamedRef[];
+    } = {}
+) {
     const settings = imock<AppSettingsRepository>();
-    when(settings.get()).thenReturn(success(createSettings()));
+    when(settings.get()).thenReturn(success(appSettings));
     when(settings.update(anything())).thenReturn(success(undefined));
     const compositionRoot = getTestCompositionRoot({
         userGroupRepository: {
-            getAll: () =>
-                success([
-                    { id: "g1", name: "Zeta" },
-                    { id: "g2", name: "Alpha" },
-                ]),
+            getAll: () => success(userGroups),
             exists: () => success(true),
         },
         healthServiceRepository: {
@@ -105,17 +137,7 @@ function givenAnInstance({
             getHealthServices: () => success(healthServices),
         },
         attributeRepository: {
-            getAll: () =>
-                success([
-                    {
-                        id: defaultMetadataIds.healthServiceAttribute,
-                        name: "serviceCode",
-                        dataSetAttribute: true,
-                        indicatorGroupAttribute: true,
-                        dataElementAttribute: false,
-                        programAttribute: false,
-                    },
-                ]),
+            getAll: () => success(attributes),
         },
         metadataListRepository: {
             getAll: model => success(model === "dataSets" ? dataSets : []),
@@ -128,8 +150,8 @@ function givenAnInstance({
 
 /* Rendering and actions */
 
-function renderAdmin(compositionRoot: CompositionRoot) {
-    getReactComponent(<AdminPage />, { compositionRoot, settings: createSettings() });
+function renderAdmin(compositionRoot: CompositionRoot, settings: AppSettings) {
+    getReactComponent(<AdminPage />, { compositionRoot, settings });
 }
 
 async function chooseBlacklistedDataSets(names: string[]) {
@@ -167,8 +189,6 @@ function getById(id: string): HTMLElement {
 
 /* Verifications */
 
-type Check = "adminGroup" | "healthServiceCodes" | "healthServiceAttribute";
-
 const checkIds: Record<Check, string> = {
     adminGroup: "divUG",
     healthServiceCodes: "divOUG",
@@ -195,3 +215,5 @@ function verifySavedChanges(settings: AppSettingsRepository, changes: Partial<Ap
     verify(settings.update(anything())).once();
     expect(capture(settings.update).first()[0]).toEqual(changes);
 }
+
+const success = <T,>(value: T) => Future.success<Error, T>(value);

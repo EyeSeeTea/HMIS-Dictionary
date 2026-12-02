@@ -1,41 +1,19 @@
 import { imock, instance, when } from "@johanblumenberg/ts-mockito";
 import { describe, expect, it } from "vitest";
-import { createOptionSet, createRule, createAction } from "$/domain/entities/__tests__/fixtures";
+import { createRule, createAction } from "$/domain/entities/__tests__/fixtures";
+import { Option, OptionSet } from "$/domain/entities/OptionSet";
 import { ProgramAttribute } from "$/domain/entities/Program";
 import { ProgramRepository } from "$/domain/repositories/ProgramRepository";
 import { GetProgramAttributesUseCase } from "$/domain/usecases/GetProgramAttributesUseCase";
 import { success, program } from "./useCaseFixtures";
 
+const registrationStatus = { id: "tea1", name: "Registration status" };
+const notes = { id: "tea2", name: "Notes" };
+
 describe("GetProgramAttributesUseCase", () => {
-    const registrationStatus = { id: "tea1", name: "Registration status" };
-    const notes = { id: "tea2", name: "Notes" };
-
-    function givenRegistrationStatusAndNotes() {
-        const attributeFields = {
-            shortName: "",
-            formName: "",
-            description: "",
-            valueType: "TEXT",
-            aggregationType: "",
-            mandatory: true,
-            visibility: [],
-        };
-        const attributes = [
-            ProgramAttribute.create({
-                ...attributeFields,
-                ...registrationStatus,
-                optionSet: createOptionSet(),
-            }),
-            ProgramAttribute.create({ ...attributeFields, ...notes, optionSet: undefined }),
-        ];
-        const repository = imock<ProgramRepository>();
-        when(repository.getAttributes(program.id)).thenReturn(success(attributes));
-        return new GetProgramAttributesUseCase(instance(repository));
-    }
-
     it.each([
-        { showLegacy: false, optionIds: ["o1"] },
-        { showLegacy: true, optionIds: ["o1", "o2"] },
+        { showLegacy: false, optionIds: ["active"] },
+        { showLegacy: true, optionIds: ["active", "archived"] },
     ])(
         "returns attribute visibility and options with showLegacy=$showLegacy",
         async ({ showLegacy, optionIds }) => {
@@ -46,8 +24,13 @@ describe("GetProgramAttributesUseCase", () => {
                 }),
             ];
 
-            const attributes = await givenRegistrationStatusAndNotes()
-                .execute(program, rules, { showLegacy, legacyOptionIds: new Set(["o2"]) })
+            const useCase = givenRegistrationStatusAndNotes([
+                { id: "active", code: "A", name: "Active" },
+                { id: "archived", code: "R", name: "Archived" },
+            ]);
+            const legacyOptionIds = new Set(["archived"]);
+            const attributes = await useCase
+                .execute(program, rules, { showLegacy, legacyOptionIds })
                 .toPromise();
 
             expect(
@@ -67,3 +50,26 @@ describe("GetProgramAttributesUseCase", () => {
         }
     );
 });
+
+function givenRegistrationStatusAndNotes(options: Option[]) {
+    const attributeFields = {
+        shortName: "",
+        formName: "",
+        description: "",
+        valueType: "TEXT",
+        aggregationType: "",
+        mandatory: true,
+        visibility: [],
+    };
+    const attributes = [
+        ProgramAttribute.create({
+            ...attributeFields,
+            ...registrationStatus,
+            optionSet: OptionSet.create({ name: "Registration statuses", options }),
+        }),
+        ProgramAttribute.create({ ...attributeFields, ...notes, optionSet: undefined }),
+    ];
+    const repository = imock<ProgramRepository>();
+    when(repository.getAttributes(program.id)).thenReturn(success(attributes));
+    return new GetProgramAttributesUseCase(instance(repository));
+}

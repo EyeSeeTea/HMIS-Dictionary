@@ -9,52 +9,57 @@ import { IndicatorRepository } from "$/domain/repositories/IndicatorRepository";
 import { GetDataSetIndicatorsUseCase } from "$/domain/usecases/GetDataSetIndicatorsUseCase";
 import { success } from "./useCaseFixtures";
 
-const settings = createSettings();
-
-const user = createUser();
-
-const context = { user, settings };
-
-const formula = (expression: string) => IndicatorFormula.create({ expression });
-
 describe("GetDataSetIndicatorsUseCase", () => {
     it("keeps visible indicators using its elements, with or without category option combo, also outside sections", async () => {
-        const dataSet = DataSet.create({
-            id: "ds",
-            name: "DS",
-            description: "",
-            sections: [],
-            hasRealSections: false,
+        const excludedGroupId = "group1";
+        const context = {
+            user: createUser(),
+            settings: givenSettingsWithBlacklistedIndicatorGroups([excludedGroupId]),
+        };
+        const dataSet = givenDataSetWithoutSections({
             dataElementIds: ["outside"],
             assignedIndicatorIds: ["assigned", "assignedHidden"],
         });
-        const indicators = [
-            createIndicator({ id: "yes", numerator: formula("#{outside.coc}") }),
-            createIndicator({ id: "bare", numerator: formula("#{outside}") }),
-            createIndicator({ id: "assigned", numerator: formula("1") }),
-            createIndicator({
-                id: "assignedHidden",
-                numerator: formula("1"),
-                groupIds: ["blacklistedIg"],
-            }),
-            createIndicator({
-                id: "hidden",
-                numerator: formula("#{outside.coc}"),
-                groupIds: ["blacklistedIg"],
-            }),
-        ];
-        const repository = givenIndicators(indicators);
+        const useCase = givenIndicators([
+            indicatorWithFormula("yes", "#{outside.coc}", ["group2"]),
+            indicatorWithFormula("bare", "#{outside}"),
+            indicatorWithFormula("assigned", "1"),
+            indicatorWithFormula("assignedHidden", "1", [excludedGroupId]),
+            indicatorWithFormula("hidden", "#{outside.coc}", [excludedGroupId]),
+        ]);
 
-        const result = await new GetDataSetIndicatorsUseCase(repository)
-            .execute(dataSet, context)
-            .toPromise();
+        const result = await useCase.execute(dataSet, context).toPromise();
 
         expect(result.map(indicator => indicator.id)).toEqual(["yes", "bare", "assigned"]);
     });
 });
 
+function givenSettingsWithBlacklistedIndicatorGroups(indicatorGroupIds: string[]) {
+    const { blacklist } = createSettings();
+    return createSettings({ blacklist: { ...blacklist, indicatorGroupIds } });
+}
+
+function givenDataSetWithoutSections({
+    dataElementIds,
+    assignedIndicatorIds,
+}: Pick<DataSet, "dataElementIds" | "assignedIndicatorIds">) {
+    return DataSet.create({
+        id: "ds",
+        name: "DS",
+        description: "",
+        sections: [],
+        hasRealSections: false,
+        dataElementIds,
+        assignedIndicatorIds,
+    });
+}
+
+function indicatorWithFormula(id: string, expression: string, groupIds: string[] = []) {
+    return createIndicator({ id, numerator: IndicatorFormula.create({ expression }), groupIds });
+}
+
 function givenIndicators(values: Indicator[]) {
     const repository = imock<IndicatorRepository>();
     when(repository.getForDataSets()).thenReturn(success(values));
-    return instance(repository);
+    return new GetDataSetIndicatorsUseCase(instance(repository));
 }

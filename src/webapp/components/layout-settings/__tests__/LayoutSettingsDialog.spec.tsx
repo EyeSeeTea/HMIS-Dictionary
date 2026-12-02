@@ -14,7 +14,7 @@ import { getTestCompositionRoot } from "$/tests/getTestCompositionRoot";
 import { Future } from "$/domain/entities/generic/Future";
 import { LayoutSettings } from "$/domain/entities/LayoutSettings";
 import { LayoutSettingsRepository } from "$/domain/repositories/LayoutSettingsRepository";
-import { Id } from "$/domain/entities/Ref";
+import { Id, NamedRef } from "$/domain/entities/Ref";
 import { getReactComponent } from "$/utils/tests";
 import { LayoutSettingsDialog } from "$/webapp/components/layout-settings/LayoutSettingsDialog";
 
@@ -22,10 +22,10 @@ const unknownGroupWarning = "All UID's must be a valid userGroup";
 
 describe("LayoutSettingsDialog", () => {
     it("lists sections and their columns with the stored groups, by name", async () => {
-        const { compositionRoot } = givenUserGroups(["LjRqO9XzQPs"]);
+        const { compositionRoot } = givenUserGroups([{ id: "LjRqO9XzQPs", name: "Stored group" }]);
         renderDialog(compositionRoot, { storedGroup: "LjRqO9XzQPs" });
 
-        await verifySelectedGroups(["Group LjRqO9XzQPs"]);
+        await verifySelectedGroups(["Stored group"]);
         verifyListed("Data Elements or Indicators - Basics");
         verifyListed("Name");
     });
@@ -38,17 +38,17 @@ describe("LayoutSettingsDialog", () => {
     });
 
     it("allows restoring the stored groups only after a change", async () => {
-        const { compositionRoot } = givenUserGroups(["LjRqO9XzQPs"]);
+        const { compositionRoot } = givenUserGroups([{ id: "LjRqO9XzQPs", name: "Stored group" }]);
         renderDialog(compositionRoot, { storedGroup: "LjRqO9XzQPs" });
-        await verifySelectedGroups(["Group LjRqO9XzQPs"]);
+        await verifySelectedGroups(["Stored group"]);
         verifyRestoreIsNotAllowed();
 
-        removeGroup("Group LjRqO9XzQPs");
+        removeGroup("Stored group");
         verifyRestoreIsAllowed();
         await verifySelectedGroups([]);
         restoreChanges();
 
-        await verifySelectedGroups(["Group LjRqO9XzQPs"]);
+        await verifySelectedGroups(["Stored group"]);
         verifyRestoreIsNotAllowed();
     });
 
@@ -63,10 +63,10 @@ describe("LayoutSettingsDialog", () => {
     });
 
     it("rejects unknown groups, and removes the warning when the groups are edited", async () => {
-        const { compositionRoot, layouts } = givenUserGroups(["known"]);
+        const { compositionRoot, layouts } = givenUserGroups([{ id: "known", name: "New group" }]);
         renderDialog(compositionRoot, { storedGroup: "LjRqO9XzQPs" });
 
-        await chooseGroup("Group known");
+        await chooseGroup("New group");
         applyChanges();
 
         await verifyWarning(unknownGroupWarning);
@@ -78,10 +78,13 @@ describe("LayoutSettingsDialog", () => {
     });
 
     it("saves the chosen groups and applies the changes", async () => {
-        const { compositionRoot, layouts } = givenUserGroups(["LjRqO9XzQPs", "known"]);
+        const { compositionRoot, layouts } = givenUserGroups([
+            { id: "LjRqO9XzQPs", name: "Stored group" },
+            { id: "known", name: "New group" },
+        ]);
         const { onApplied } = renderDialog(compositionRoot, { storedGroup: "LjRqO9XzQPs" });
 
-        await chooseGroup("Group known");
+        await chooseGroup("New group");
         applyChanges();
 
         await verifyChangesApplied(onApplied);
@@ -91,15 +94,14 @@ describe("LayoutSettingsDialog", () => {
 
 /* Preconditions */
 
-/** The user groups of the instance, each one named "Group <id>". */
-function givenUserGroups(ids: Id[]) {
+function givenUserGroups(groups: NamedRef[]) {
     const layouts = imock<LayoutSettingsRepository>();
     when(layouts.get(anything())).thenReturn(Future.success(undefined));
     when(layouts.save(anything())).thenReturn(Future.success(undefined));
     const compositionRoot = getTestCompositionRoot({
         layoutSettingsRepository: instance(layouts),
         userGroupRepository: {
-            getAll: () => Future.success(ids.map(id => ({ id, name: `Group ${id}` }))),
+            getAll: () => Future.success(groups),
             exists: () => Future.success(true),
         },
     });

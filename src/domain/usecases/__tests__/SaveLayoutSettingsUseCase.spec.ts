@@ -10,27 +10,35 @@ import {
 import { success } from "./useCaseFixtures";
 
 describe("SaveLayoutSettingsUseCase", () => {
-    const layout = LayoutSettings.defaults("search", "LjRqO9XzQPs").update([], ["g1"]);
-    const givenAnAdvancedGroup = (groupId: string) => {
-        const layouts = imock<LayoutSettingsRepository>();
-        when(layouts.save(anything())).thenReturn(success(undefined));
-        const groups = imock<UserGroupRepository>();
-        when(groups.getAll()).thenReturn(success([{ id: groupId, name: "G" }]));
-        const useCase = new SaveLayoutSettingsUseCase(instance(layouts), instance(groups));
-        return { layouts, result: useCase.execute(layout).toPromise() };
-    };
-
     it("saves when the advanced groups exist", async () => {
-        const { layouts, result } = givenAnAdvancedGroup("g1");
+        const groupId = "g1";
+        const layout = layoutWithAdvancedGroup(groupId);
+        const { layouts, useCase } = givenAnAdvancedGroup(groupId);
 
-        await result;
+        await useCase.execute(layout).toPromise();
         verify(layouts.save(layout)).called();
     });
 
     it("fails when one does not exist", async () => {
-        const { layouts, result } = givenAnAdvancedGroup("other");
+        const layout = layoutWithAdvancedGroup("missing");
+        const { layouts, useCase } = givenAnAdvancedGroup("existing");
 
-        await expect(result).rejects.toBeInstanceOf(InvalidAdvancedUserGroupsError);
+        await expect(useCase.execute(layout).toPromise()).rejects.toBeInstanceOf(
+            InvalidAdvancedUserGroupsError
+        );
         verify(layouts.save(anything())).never();
     });
 });
+
+function givenAnAdvancedGroup(groupId: string) {
+    const layouts = imock<LayoutSettingsRepository>();
+    when(layouts.save(anything())).thenReturn(success(undefined));
+    const groups = imock<UserGroupRepository>();
+    when(groups.getAll()).thenReturn(success([{ id: groupId, name: "G" }]));
+    const useCase = new SaveLayoutSettingsUseCase(instance(layouts), instance(groups));
+    return { layouts, useCase };
+}
+
+function layoutWithAdvancedGroup(groupId: string) {
+    return LayoutSettings.defaults("search", groupId).update([], [groupId]);
+}

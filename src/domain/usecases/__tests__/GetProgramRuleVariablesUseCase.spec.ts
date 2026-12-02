@@ -20,11 +20,9 @@ describe("GetProgramRuleVariablesUseCase", () => {
             name: "Assigns",
             actions: [createAction({ type: "ASSIGN", content: "#{var}" })],
         });
-        const repository = givenRuleVariables([variable]);
+        const useCase = givenRuleVariables([variable]);
 
-        const [result] = await new GetProgramRuleVariablesUseCase(repository)
-            .execute(program, [rule])
-            .toPromise();
+        const [result] = await useCase.execute(program, [rule]).toPromise();
 
         expect(result?.associatedRuleNames).toEqual(["Assigns"]);
     });
@@ -33,5 +31,5 @@ describe("GetProgramRuleVariablesUseCase", () => {
 function givenRuleVariables(values: ProgramRuleVariable[]) {
     const repository = imock<ProgramRepository>();
     when(repository.getRuleVariables(anything())).thenReturn(success(values));
-    return instance(repository);
+    return new GetProgramRuleVariablesUseCase(instance(repository));
 }

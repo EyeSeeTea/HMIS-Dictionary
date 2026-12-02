@@ -12,10 +12,13 @@ import { ProgramRepository } from "$/domain/repositories/ProgramRepository";
 import { GetProgramStagesUseCase } from "$/domain/usecases/GetProgramStagesUseCase";
 import { success, program } from "./useCaseFixtures";
 
-const settings = createSettings();
-
 describe("GetProgramStagesUseCase", () => {
     it("GetProgramStages applies the rules, then filters for display", async () => {
+        const legacyGroupId = "legacy-group";
+        const { legacy } = createSettings();
+        const settings = createSettings({
+            legacy: { ...legacy, dataElementGroupIds: [legacyGroupId] },
+        });
         const stage = createStage({
             sections: [
                 {
@@ -23,7 +26,7 @@ describe("GetProgramStagesUseCase", () => {
                     name: "S",
                     dataElements: [
                         createStageDataElement({ id: "de1" }),
-                        createStageDataElement({ id: "legacy", groupIds: ["legacyDeg"] }),
+                        createStageDataElement({ id: "legacy", groupIds: [legacyGroupId] }),
                     ],
                 },
             ],
@@ -32,9 +35,9 @@ describe("GetProgramStagesUseCase", () => {
             name: "Rule",
             actions: [createAction({ type: "ASSIGN", dataElement: { id: "de1", name: "D" } })],
         });
-        const repository = givenStages([stage]);
+        const useCase = givenStages([stage]);
 
-        const [result] = await new GetProgramStagesUseCase(repository)
+        const [result] = await useCase
             .execute(program, [rule], settings, { showLegacy: false, legacyOptionIds: new Set() })
             .toPromise();
         const elements = result?.sections[0]?.dataElements;
@@ -47,5 +50,5 @@ describe("GetProgramStagesUseCase", () => {
 function givenStages(values: ProgramStage[]) {
     const repository = imock<ProgramRepository>();
     when(repository.getStages(anything())).thenReturn(success(values));
-    return instance(repository);
+    return new GetProgramStagesUseCase(instance(repository));
 }

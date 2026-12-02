@@ -1,4 +1,4 @@
-import { anything, imock, instance, verify, when } from "@johanblumenberg/ts-mockito";
+import { anything, capture, imock, instance, verify, when } from "@johanblumenberg/ts-mockito";
 import { describe, expect, it } from "vitest";
 import { createSettings } from "$/domain/entities/__tests__/fixtures";
 import { Future } from "$/domain/entities/generic/Future";
@@ -7,20 +7,44 @@ import { LayoutSettingsRepository } from "$/domain/repositories/LayoutSettingsRe
 import { GetLayoutSettingsUseCase } from "$/domain/usecases/GetLayoutSettingsUseCase";
 import { success } from "./useCaseFixtures";
 
-const failure = <T>(message = "failed") => Future.error<Error, T>(new Error(message));
-
 describe("GetLayoutSettingsUseCase", () => {
-    const defaults = LayoutSettings.defaults("indicators", "LjRqO9XzQPs");
+    const advancedUserGroup = "default-group";
+    const defaults = LayoutSettings.defaults("indicators", advancedUserGroup);
+    const settings = createSettings({
+        metadataIds: { ...createSettings().metadataIds, advancedUserGroup },
+    });
 
     it("merges what is stored over the defaults, without saving", async () => {
-        const stored = defaults.update(defaults.sections.slice(0, 1), ["group"]);
+        const stored = defaults.update(
+            [
+                {
+                    key: "numerator",
+                    index: 1,
+                    translationKey: "dos_NumeratorIndicator",
+                    access: "everyone",
+                    columns: [
+                        {
+                            key: "name",
+                            index: 1,
+                            translationKey: "dos_NameIndicator",
+                            access: "everyone",
+                        },
+                    ],
+                },
+            ],
+            ["group"]
+        );
         const repository = givenStoredLayout(stored);
 
         const result = await new GetLayoutSettingsUseCase(instance(repository))
-            .execute("indicators", createSettings())
+            .execute("indicators", settings)
             .toPromise();
 
-        expect(result.sections).toHaveLength(3);
+        const numerator = result.sections.find(section => section.key === "numerator");
+        expect(numerator?.columns.find(column => column.key === "name")?.access).toBe("everyone");
+        expect(result.sections.filter(section => section.key !== "numerator")).toEqual(
+            defaults.sections.filter(section => section.key !== "numerator")
+        );
         expect(result.advancedUserGroupIds).toEqual(["group"]);
         verify(repository.save(anything())).never();
     });
@@ -29,10 +53,11 @@ describe("GetLayoutSettingsUseCase", () => {
         const repository = givenStoredLayout(undefined);
 
         await new GetLayoutSettingsUseCase(instance(repository))
-            .execute("indicators", createSettings())
+            .execute("indicators", settings)
             .toPromise();
 
         verify(repository.save(anything())).once();
+        expect(capture(repository.save).first()[0]).toEqual(defaults);
     });
 
     it("still gives the defaults if saving or reading fails", async () => {
@@ -42,7 +67,7 @@ describe("GetLayoutSettingsUseCase", () => {
 
         for (const repository of [failingSave, failingGet]) {
             const result = await new GetLayoutSettingsUseCase(instance(repository))
-                .execute("indicators", createSettings())
+                .execute("indicators", settings)
                 .toPromise();
             expect(result.sections).toEqual(defaults.sections);
         }
@@ -55,3 +80,5 @@ function givenStoredLayout(stored: LayoutSettings | undefined, saveResult = succ
     when(repository.save(anything())).thenReturn(saveResult);
     return repository;
 }
+
+const failure = <T>(message = "failed") => Future.error<Error, T>(new Error(message));

@@ -9,30 +9,26 @@ import {
 
 type Row = { id: string; name: string; size: number };
 
-const rows: Row[] = [
-    { id: "1", name: "Charlie", size: 3 },
-    { id: "2", name: "alpha", size: 10 },
-    { id: "3", name: "Bravo", size: 2 },
-];
-
 const columns: DataTableColumn<Row>[] = [
-    { key: "name", header: "Name", render: r => r.name, sortValue: r => r.name },
-    { key: "size", header: "Size", render: r => r.size, sortValue: r => r.size },
-    { key: "hidden", header: "Hidden", render: () => "x", visible: false },
+    { key: "name", header: "Name", render: row => row.name, sortValue: row => row.name },
+    { key: "size", header: "Size", render: row => row.size, sortValue: row => row.size },
 ];
-
-const isCharlie = (row: Row) => row.name === "Charlie";
 
 describe("DataTable", () => {
     it("shows only the visible columns", () => {
-        renderTable();
+        renderTable({
+            columns: [
+                ...columns,
+                { key: "hidden", header: "Hidden", render: () => "", visible: false },
+            ],
+        });
 
         verifyColumnIsShown("Size");
         verifyColumnIsNotShown("Hidden");
     });
 
     it("sorts text ignoring case, ascending first and then descending", () => {
-        renderTable();
+        renderTable({ rows: rowsWithNames("Charlie", "alpha", "Bravo") });
 
         sortBy("name");
         verifyNames(["alpha", "Bravo", "Charlie"]);
@@ -42,7 +38,13 @@ describe("DataTable", () => {
     });
 
     it("sorts numbers as numbers", () => {
-        renderTable();
+        renderTable({
+            rows: [
+                { id: "1", name: "First", size: 3 },
+                { id: "2", name: "Second", size: 10 },
+                { id: "3", name: "Third", size: 2 },
+            ],
+        });
 
         sortBy("size");
 
@@ -56,7 +58,7 @@ describe("DataTable", () => {
     });
 
     it("shows the rows one page at a time", () => {
-        renderTable({ pageSizes: [2, 50] });
+        renderTable({ rows: rowsWithNames("Charlie", "alpha", "Bravo"), pageSizes: [2, 50] });
         verifyNames(["Charlie", "alpha"]);
 
         goToNextPage();
@@ -65,7 +67,10 @@ describe("DataTable", () => {
     });
 
     it("keeps the priority rows on top when sorting by a column", () => {
-        renderTable({ isPriorityRow: isCharlie });
+        renderTable({
+            rows: rowsWithNames("Charlie", "alpha", "Bravo"),
+            isPriorityRow: row => row.name === "Charlie",
+        });
 
         sortBy("name");
 
@@ -73,29 +78,36 @@ describe("DataTable", () => {
     });
 
     it("reports the rows once, even when the array of columns is new", () => {
-        const onPageRowsChange = givenARowsListener();
-        const { renderAgainWithNewColumns } = renderTable({
-            onPageRowsChange: instance(onPageRowsChange),
-        });
+        const rows = rowsWithNames("Charlie", "alpha", "Bravo");
+        const { listener, onPageRowsChange } = givenARowsListener();
+        const { renderAgainWithNewColumns } = renderTable({ rows, onPageRowsChange });
 
         renderAgainWithNewColumns();
 
-        verifyReportedOnce(onPageRowsChange, rows);
+        verifyReportedOnce(listener, rows);
     });
 });
 
 /* Preconditions */
 
+function rowsWithNames(...names: string[]): Row[] {
+    return names.map(name => ({ id: name, name, size: 0 }));
+}
+
 function givenARowsListener() {
-    return fnmock<(rows: Row[]) => void>();
+    const listener = fnmock<(rows: Row[]) => void>();
+    return { listener, onPageRowsChange: instance(listener) };
 }
 
 /* Rendering and actions */
 
-function renderTable(props: Partial<DataTableProps<Row>> = {}) {
+function renderTable({
+    columns: tableColumns = columns,
+    ...props
+}: Partial<DataTableProps<Row>> = {}) {
     // A new array of columns on each render, as pages do
     const table = () => (
-        <DataTable rows={rows} columns={[...columns]} getRowId={row => row.id} {...props} />
+        <DataTable rows={[]} columns={[...tableColumns]} getRowId={row => row.id} {...props} />
     );
     const view = render(table());
 

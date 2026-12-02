@@ -10,7 +10,7 @@ type Row = { id: string; name: string };
 
 describe("useObjectsTableFuture", () => {
     it("shows the rows of the request", async () => {
-        const source = createRowsSource();
+        const source = givenPendingRequests();
         const view = renderHook(() => useObjectsTableFuture<Row>(config, source.getRows));
 
         act(() => source.resolveLast([{ id: "row1", name: "Row 1" }]));
@@ -23,7 +23,7 @@ describe("useObjectsTableFuture", () => {
 
     describe("when a new request is fired while another one is in flight", () => {
         it("cancels the previous request", async () => {
-            const source = createRowsSource();
+            const source = givenPendingRequests();
             const view = renderHook(() => useObjectsTableFuture<Row>(config, source.getRows));
 
             act(() => view.result.current.reload());
@@ -32,7 +32,7 @@ describe("useObjectsTableFuture", () => {
         });
 
         it("ignores the response of the cancelled request", async () => {
-            const source = createRowsSource();
+            const source = givenPendingRequests();
             const view = renderHook(() => useObjectsTableFuture<Row>(config, source.getRows));
             const [firstRequest, secondRequest] = [0, 1];
 
@@ -47,7 +47,7 @@ describe("useObjectsTableFuture", () => {
     });
 
     it("cancels the request in flight on unmount", async () => {
-        const source = createRowsSource();
+        const source = givenPendingRequests();
         const view = renderHook(() => useObjectsTableFuture<Row>(config, source.getRows));
 
         view.unmount();
@@ -66,9 +66,10 @@ const config: TableConfig<Row> = {
 /* Rows source with the resolution controlled by the test, so several requests can be kept in
    flight and resolved in any order. Cancelling rejects with a Cancellation, as a real request
    does (see apiToFuture). */
-function createRowsSource() {
+function givenPendingRequests() {
     const resolvers: ((rows: Row[]) => void)[] = [];
     const cancel = fnmock<() => void>();
+    const cancelRequest = instance(cancel);
 
     const getRows: GetRowsFuture<Row> = () =>
         Future.fromComputation<Error, Paginated<Row>>((resolve, reject) => {
@@ -80,7 +81,7 @@ function createRowsSource() {
             );
 
             return () => {
-                instance(cancel)();
+                cancelRequest();
                 reject(new Cancellation());
             };
         });

@@ -11,34 +11,16 @@ import { LayoutSettings } from "$/domain/entities/LayoutSettings";
 import { defaultMetadataIds } from "$/domain/entities/MetadataIds";
 import { D2Api } from "$/types/d2-api";
 
-const response = <T>(data: T) => ({ getData: () => Promise.resolve(data), cancel: () => {} });
-const rejected = (error = new Error("Network error")) => ({
-    getData: () => Promise.reject(error),
-    cancel: () => {},
-});
-const asApi = (api: unknown) => api as D2Api;
-
 describe("AppSettingsD2Repository", () => {
-    const stored: Record<string, unknown> = {
-        setup_userGroup: { value: "Admins", object: { id: "g1", name: "Admins" } },
-        setup_organisationUnitGroupSet: { value: "s1", object: { id: "s1", name: "Services" } },
-        setup_dossierConfigComplete: { value: true },
-        blacklist_dataSets: ["ds1"],
-        notInUse_tag: "Old",
-    };
-
-    const givenStoredSettings = (keys = stored) => {
-        const save =
-            fnmock<(key: string, value: unknown) => ReturnType<typeof response<undefined>>>();
-        when(save(anything(), anything())).thenReturn(response(undefined));
-        const api = asApi({
-            dataStore: () => ({ get: (key: string) => response(keys[key]), save: instance(save) }),
-        });
-        return { save, repository: new AppSettingsD2Repository(api) };
-    };
-
     it("reads each key, with defaults for what is missing", async () => {
-        const settings = await givenStoredSettings().repository.get().toPromise();
+        const { repository } = givenStoredSettings({
+            setup_userGroup: { value: "Admins", object: { id: "g1", name: "Admins" } },
+            setup_organisationUnitGroupSet: { value: "s1", object: { id: "s1", name: "Services" } },
+            setup_dossierConfigComplete: { value: true },
+            blacklist_dataSets: ["ds1"],
+            notInUse_tag: "Old",
+        });
+        const settings = await repository.get().toPromise();
 
         expect(settings.adminGroup).toEqual({ id: "g1", name: "Admins" });
         expect(settings.healthServiceGroupSet).toEqual({ id: "s1", name: "Services" });
@@ -50,14 +32,14 @@ describe("AppSettingsD2Repository", () => {
     });
 
     it("counts a key that cannot be read as not configured", async () => {
-        const api = asApi({ dataStore: () => ({ get: rejected }) });
+        const api = givenDataStore({ get: rejected });
         const settings = await new AppSettingsD2Repository(api).get().toPromise();
 
         expect(settings.adminGroup).toBeUndefined();
     });
 
     it("only writes the keys that change, in their stored format", async () => {
-        const { save, repository } = givenStoredSettings();
+        const { save, repository } = givenStoredSettings({ blacklist_dataSets: ["ds1"] });
         const settings = await repository.get().toPromise();
 
         await repository
@@ -84,7 +66,10 @@ describe("AppSettingsD2Repository", () => {
     });
 
     it("clears the admin group and the group set, read back as not configured", async () => {
-        const { save, repository } = givenStoredSettings();
+        const { save, repository } = givenStoredSettings({
+            setup_userGroup: { value: "Admins", object: { id: "g1", name: "Admins" } },
+            setup_organisationUnitGroupSet: { value: "s1", object: { id: "s1", name: "Services" } },
+        });
 
         await repository
             .update({ adminGroup: undefined, healthServiceGroupSet: undefined })
@@ -105,7 +90,7 @@ describe("AppSettingsD2Repository", () => {
     });
 
     it("uses the default metadata ids when not stored, and none when cleared", async () => {
-        const { save, repository } = givenStoredSettings();
+        const { save, repository } = givenStoredSettings({});
         const settings = await repository.get().toPromise();
         expect(settings.metadataIds.icd10Attribute).toBe(defaultMetadataIds.icd10Attribute);
 
@@ -144,26 +129,24 @@ describe("Layout settings mapping", () => {
 });
 
 describe("Data set mapping", () => {
-    const element = (id: string): D2DataElement => ({
-        id,
-        displayName: id,
-        valueType: "NUMBER",
-        optionSet: { options: [{ displayName: "Yes" }] },
-        categoryCombo: { id: "own", displayName: "Own" },
-    });
-
     it("uses the data set's category combo override, or else the element's own", () => {
         const dataSet = toDataSet({
             id: "ds",
             displayName: "DS",
-            sections: [{ id: "s", displayName: "S", dataElements: [element("a"), element("b")] }],
+            sections: [
+                {
+                    id: "s",
+                    displayName: "S",
+                    dataElements: [dataSetElement("a"), dataSetElement("b")],
+                },
+            ],
             dataSetElements: [
                 {
                     categoryCombo: { id: "override", displayName: "Override" },
-                    dataElement: element("a"),
+                    dataElement: dataSetElement("a"),
                 },
-                { dataElement: element("b") },
-                { dataElement: element("outside") },
+                { dataElement: dataSetElement("b") },
+                { dataElement: dataSetElement("outside") },
             ],
         });
         const [first, second] = dataSet.sections[0]?.dataElements ?? [];
@@ -180,9 +163,13 @@ describe("Data set mapping", () => {
             id: "ds",
             displayName: "DS",
             sections: [
-                { id: "s", displayName: "S", dataElements: [element("a"), element("orphan")] },
+                {
+                    id: "s",
+                    displayName: "S",
+                    dataElements: [dataSetElement("a"), dataSetElement("orphan")],
+                },
             ],
-            dataSetElements: [{ dataElement: element("a") }],
+            dataSetElements: [{ dataElement: dataSetElement("a") }],
         });
 
         expect(dataSet.sections[0]?.dataElements.map(de => de.id)).toEqual(["a"]);
@@ -193,7 +180,7 @@ describe("Data set mapping", () => {
             id: "ds",
             displayName: "DS",
             sections: [],
-            dataSetElements: [{ dataElement: element("a") }],
+            dataSetElements: [{ dataElement: dataSetElement("a") }],
         });
 
         expect(dataSet.hasRealSections).toBe(false);
@@ -205,23 +192,18 @@ describe("Data set mapping", () => {
 });
 
 describe("Program stage mapping", () => {
-    const element = (id: string): D2StageDataElement => ({
-        id,
-        displayName: id,
-        valueType: "TEXT",
-        dataElementGroups: [{ id: "group" }],
-    });
-
     it("takes compulsory from the stage's data elements, and keeps all ids", () => {
         const stage = toProgramStage({
             id: "stage",
             displayName: "Stage",
             repeatable: true,
             sortOrder: 2,
-            programStageSections: [{ id: "s", displayName: "S", dataElements: [element("a")] }],
+            programStageSections: [
+                { id: "s", displayName: "S", dataElements: [stageElement("a")] },
+            ],
             programStageDataElements: [
-                { compulsory: true, dataElement: element("a") },
-                { compulsory: false, dataElement: element("notInASection") },
+                { compulsory: true, dataElement: stageElement("a") },
+                { compulsory: false, dataElement: stageElement("notInASection") },
             ],
         });
 
@@ -237,7 +219,7 @@ describe("Program stage mapping", () => {
             repeatable: false,
             sortOrder: 1,
             programStageSections: [],
-            programStageDataElements: [{ compulsory: true, dataElement: element("a") }],
+            programStageDataElements: [{ compulsory: true, dataElement: stageElement("a") }],
         });
 
         expect(stage.hasRealSections).toBe(false);
@@ -264,27 +246,16 @@ describe("HealthServiceTextD2Repository", () => {
             { locale: "es", property: "DESCRIPTION", value: "<p>Hola</p>" },
         ],
     };
-    const getText = (locale: "en" | "es" | "fr") =>
-        new HealthServiceTextD2Repository(asApi({ get: () => response(stored) }))
-            .getText("id", locale)
-            .toPromise();
-
     it("reads the description of the locale from its translations", async () => {
-        expect(await getText("es")).toBe("<p>Hola</p>");
+        expect(await getHealthServiceText(stored, "es")).toBe("<p>Hola</p>");
     });
 
     it("uses the description when the locale has no translation", async () => {
-        expect(await getText("fr")).toBe("<p>Default</p>");
+        expect(await getHealthServiceText(stored, "fr")).toBe("<p>Default</p>");
     });
 });
 
 describe("SessionD2Repository", () => {
-    // jsdom's Blob has no text()
-    const blob = (text: string) => ({ text: () => Promise.resolve(text) });
-
-    const check = (result: ReturnType<typeof response> | ReturnType<typeof rejected>) =>
-        new SessionD2Repository(asApi({ request: () => result })).isActive().toPromise();
-
     it("is active when the server answers pong", async () => {
         expect(await check(response(blob("pong")))).toBe(true);
     });
@@ -302,3 +273,56 @@ describe("SessionD2Repository", () => {
         expect(await check(rejected())).toBe(true);
     });
 });
+
+function givenDataStore(store: object) {
+    return asApi({
+        dataStore: (namespace: string) => {
+            expect(namespace).toBe("HMIS_Dictionary");
+            return store;
+        },
+    });
+}
+
+function givenStoredSettings(keys: Record<string, unknown>) {
+    const save = fnmock<(key: string, value: unknown) => ReturnType<typeof response<undefined>>>();
+    when(save(anything(), anything())).thenReturn(response(undefined));
+    const api = givenDataStore({
+        get: (key: string) => response(keys[key]),
+        save: instance(save),
+    });
+    return { save, repository: new AppSettingsD2Repository(api) };
+}
+
+const dataSetElement = (id: string): D2DataElement => ({
+    id,
+    displayName: id,
+    valueType: "NUMBER",
+    optionSet: { options: [{ displayName: "Yes" }] },
+    categoryCombo: { id: "own", displayName: "Own" },
+});
+
+const stageElement = (id: string): D2StageDataElement => ({
+    id,
+    displayName: id,
+    valueType: "TEXT",
+    dataElementGroups: [{ id: "group" }],
+});
+
+function getHealthServiceText(stored: object, locale: "en" | "es" | "fr") {
+    return new HealthServiceTextD2Repository(asApi({ get: () => response(stored) }))
+        .getText("id", locale)
+        .toPromise();
+}
+
+const check = (result: ReturnType<typeof response> | ReturnType<typeof rejected>) =>
+    new SessionD2Repository(asApi({ request: () => result })).isActive().toPromise();
+
+// jsdom's Blob has no text()
+const blob = (text: string) => ({ text: () => Promise.resolve(text) });
+
+const response = <T>(data: T) => ({ getData: () => Promise.resolve(data), cancel: () => {} });
+const rejected = (error = new Error("Network error")) => ({
+    getData: () => Promise.reject(error),
+    cancel: () => {},
+});
+const asApi = (api: unknown) => api as D2Api;

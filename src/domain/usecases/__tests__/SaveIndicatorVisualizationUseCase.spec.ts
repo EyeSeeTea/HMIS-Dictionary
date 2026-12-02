@@ -1,5 +1,4 @@
 import { anything, capture, imock, instance, verify, when } from "@johanblumenberg/ts-mockito";
-import { defaultMetadataIds } from "$/domain/entities/MetadataIds";
 import { describe, expect, it } from "vitest";
 import { createSettings } from "$/domain/entities/__tests__/fixtures";
 import { UserGroupRepository } from "$/domain/repositories/UserGroupRepository";
@@ -13,7 +12,9 @@ describe("SaveIndicatorVisualizationUseCase", () => {
     it("shares it with all users only if the group exists", async () => {
         const { useCase, visualizations } = givenSharingGroup(false);
 
-        const id = await useCase.execute(source, createSettings()).toPromise();
+        const id = await useCase
+            .execute(source, givenSettingsWithSharingGroup("everyone"))
+            .toPromise();
 
         expect(id).toBe("uid");
         expect(capture(visualizations.save).first()[0].allUsersGroupId).toBeUndefined();
@@ -21,9 +22,7 @@ describe("SaveIndicatorVisualizationUseCase", () => {
 
     it("shares it with the group chosen in Admin", async () => {
         const { useCase, groups, visualizations } = givenSharingGroup(true);
-        const settings = createSettings({
-            metadataIds: { ...defaultMetadataIds, allUsersGroup: "everyone" },
-        });
+        const settings = givenSettingsWithSharingGroup("everyone");
 
         await useCase.execute(source, settings).toPromise();
 
@@ -31,6 +30,11 @@ describe("SaveIndicatorVisualizationUseCase", () => {
         expect(capture(visualizations.save).first()[0].allUsersGroupId).toBe("everyone");
     });
 });
+
+function givenSettingsWithSharingGroup(allUsersGroup: string) {
+    const { metadataIds } = createSettings();
+    return createSettings({ metadataIds: { ...metadataIds, allUsersGroup } });
+}
 
 function givenSharingGroup(exists: boolean) {
     const groups = imock<UserGroupRepository>();

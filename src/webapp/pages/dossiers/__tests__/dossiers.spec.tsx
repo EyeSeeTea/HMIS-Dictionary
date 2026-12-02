@@ -7,13 +7,24 @@ import { getTestCompositionRoot } from "$/tests/getTestCompositionRoot";
 import { getTestRepositories } from "$/data/repositories/testRepositories";
 import { Future } from "$/domain/entities/generic/Future";
 import { HealthService } from "$/domain/entities/HealthService";
-import { Translation } from "$/domain/entities/HealthServiceTranslations";
+import {
+    HealthServiceTranslations,
+    Translation,
+} from "$/domain/entities/HealthServiceTranslations";
 import { Locale } from "$/domain/entities/Shared";
 import { HealthServiceTextRepository } from "$/domain/repositories/HealthServiceTextRepository";
 import { getReactComponent } from "$/utils/tests";
 import { toSupportedLocale } from "$/webapp/utils/locale";
 import { DossierEditor } from "$/webapp/pages/dossiers/DossierEditor";
 import { DossierReader } from "$/webapp/pages/dossiers/DossierReader";
+
+type Dossier = {
+    description: string;
+    dataSet: string;
+    sections: { name: string; dataElements: string[] }[];
+    indicatorGroup: string;
+    indicators: string[];
+};
 
 // TinyMCE needs a real browser: a textarea stands in for it
 vi.mock("$/webapp/components/rich-text-editor/RichTextEditor", () => ({
@@ -27,7 +38,6 @@ vi.mock("$/webapp/components/rich-text-editor/RichTextEditor", () => ({
 }));
 
 const service = HealthService.create({ id: "svc", code: "HS_X_AB", name: "Service AB" });
-const success = <T,>(value: T) => Future.success<Error, T>(value);
 
 describe("toSupportedLocale", () => {
     it("keeps the language and falls back to English", () => {
@@ -110,11 +120,12 @@ describe("DossierEditor", () => {
 
         await verifySavedTranslations(textRepositoryMock, [
             { property: "DESCRIPTION", locale: "fr", value: "<p>Nouveau texte</p>" },
+            { property: "DESCRIPTION", locale: "en", value: "<p>Original</p>" },
         ]);
     });
 
     it("reports that saving failed", async () => {
-        renderEditor(givenAFailingSave({ description: "<p>Original</p>" }));
+        renderEditor(givenAFailingSave({ description: "<p>Original</p>", reason: "Conflict" }));
         await waitUntilEditable("<p>Original</p>");
 
         writeDescription("<p>Changed</p>");
@@ -132,14 +143,6 @@ describe("DossierEditor", () => {
 });
 
 /* Preconditions */
-
-type Dossier = {
-    description: string;
-    dataSet: string;
-    sections: { name: string; dataElements: string[] }[];
-    indicatorGroup: string;
-    indicators: string[];
-};
 
 /** A service with one data set and one indicator group. */
 function givenADossier(dossier: Partial<Dossier> = {}): CompositionRoot {
@@ -190,8 +193,13 @@ function givenAnEditableDescription(descriptions: Partial<Record<Locale, string>
     when(textRepositoryMock.getText(anything(), anything())).thenCall(
         (_id: string, locale: Locale) => success(descriptions[locale] ?? "")
     );
-    when(textRepositoryMock.getTranslations(anything())).thenCall(
-        getTestRepositories().healthServiceTextRepository.getTranslations
+    const translations = Object.entries(descriptions).map(([locale, value]) => ({
+        property: "DESCRIPTION",
+        locale,
+        value,
+    }));
+    when(textRepositoryMock.getTranslations(service.id)).thenReturn(
+        success(HealthServiceTranslations.create({ healthServiceId: service.id, translations }))
     );
     when(textRepositoryMock.saveTranslations(anything())).thenReturn(success<void>(undefined));
     const compositionRoot = getTestCompositionRoot({
@@ -201,10 +209,16 @@ function givenAnEditableDescription(descriptions: Partial<Record<Locale, string>
     return { compositionRoot, textRepositoryMock };
 }
 
-function givenAFailingSave({ description }: { description: string }): CompositionRoot {
+function givenAFailingSave({
+    description,
+    reason,
+}: {
+    description: string;
+    reason: string;
+}): CompositionRoot {
     return givenATextRepository({
         getText: () => success(description),
-        saveTranslations: () => Future.error(new Error("Conflict")),
+        saveTranslations: () => Future.error(new Error(reason)),
     });
 }
 
@@ -345,3 +359,5 @@ async function verifyNotice(title: string, reason: string) {
 function verifySavingIsNotAllowed() {
     expect(getSaveButton()).toBeDisabled();
 }
+
+const success = <T,>(value: T) => Future.success<Error, T>(value);

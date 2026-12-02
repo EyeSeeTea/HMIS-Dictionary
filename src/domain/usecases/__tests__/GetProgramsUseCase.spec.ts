@@ -7,18 +7,22 @@ import { OrgUnitRepository } from "$/domain/repositories/OrgUnitRepository";
 import { GetProgramsUseCase } from "$/domain/usecases/GetProgramsUseCase";
 import { success, program } from "./useCaseFixtures";
 
-const settings = createSettings();
-
 describe("GetProgramsUseCase", () => {
     it("leaves out blacklisted programs, unless linked by name", async () => {
-        const listed = [program, { ...program, id: "blacklistedProgram" }];
+        const excludedProgramId = "excluded";
+        const { blacklist } = createSettings();
+        const settings = createSettings({
+            blacklist: { ...blacklist, programIds: [excludedProgramId] },
+            limitSelectorsToUserOrgUnits: false,
+        });
+        const listed = [program, { ...program, id: excludedProgramId }];
         const useCase = givenPrograms(listed);
 
         const all = await useCase.execute(settings).toPromise();
         expect(all.map(({ id }) => id)).toEqual([program.id]);
 
         const linked = await useCase.execute(settings, { name: "Linked" }).toPromise();
-        expect(linked).toHaveLength(2);
+        expect(linked.map(({ id }) => id)).toEqual([program.id, excludedProgramId]);
     });
 });
 
