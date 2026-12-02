@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, Mock, vi } from "vitest";
-import { CompositionRoot, getTestCompositionRoot } from "$/CompositionRoot";
+import { CompositionRoot } from "$/CompositionRoot";
+import { getTestCompositionRoot } from "$/tests/getTestCompositionRoot";
 import { Future } from "$/domain/entities/generic/Future";
 import { LayoutSettings } from "$/domain/entities/LayoutSettings";
 import { Id } from "$/domain/entities/Ref";

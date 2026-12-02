@@ -1,7 +1,8 @@
 import { MemoryRouter } from "react-router-dom";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { CompositionRoot, getTestCompositionRoot } from "$/CompositionRoot";
+import { CompositionRoot } from "$/CompositionRoot";
+import { getTestCompositionRoot } from "$/tests/getTestCompositionRoot";
 import { getTestRepositories } from "$/data/repositories/testRepositories";
 import { Future } from "$/domain/entities/generic/Future";
 import { HealthService } from "$/domain/entities/HealthService";

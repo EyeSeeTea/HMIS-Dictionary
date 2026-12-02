@@ -19,7 +19,6 @@ import { FormulaD2Repository } from "./data/repositories/FormulaD2Repository";
 import { ProgramD2Repository } from "./data/repositories/ProgramD2Repository";
 import { VisualizationD2Repository } from "./data/repositories/VisualizationD2Repository";
 import { OrgUnitD2Repository } from "./data/repositories/OrgUnitD2Repository";
-import { getTestRepositories } from "./data/repositories/testRepositories";
 import { UserRepository } from "./domain/repositories/UserRepository";
 import { UserGroupRepository } from "./domain/repositories/UserGroupRepository";
 import { MetadataListRepository } from "./domain/repositories/MetadataListRepository";
@@ -97,7 +96,7 @@ export type Repositories = {
     orgUnitRepository: OrgUnitRepository;
 };
 
-function getCompositionRoot(repositories: Repositories) {
+export function getCompositionRoot(repositories: Repositories) {
     const describeExpressions = new DescribeExpressionsUseCase(repositories.expressionRepository);
 
     return {
@@ -215,8 +214,4 @@ export function getWebappCompositionRoot(api: D2Api) {
         visualizationRepository: new VisualizationD2Repository(api),
         orgUnitRepository: new OrgUnitD2Repository(api),
     });
-}
-
-export function getTestCompositionRoot(repositories: Partial<Repositories> = {}) {
-    return getCompositionRoot({ ...getTestRepositories(), ...repositories });
 }
