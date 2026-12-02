@@ -39,6 +39,7 @@ import { ProgramRepository } from "./domain/repositories/ProgramRepository";
 import { VisualizationRepository } from "./domain/repositories/VisualizationRepository";
 import { OrgUnitRepository } from "./domain/repositories/OrgUnitRepository";
 import { CheckSessionUseCase } from "./domain/usecases/CheckSessionUseCase";
+import { ExpressionDescriber } from "./domain/services/ExpressionDescriber";
 import { DescribeExpressionsUseCase } from "./domain/usecases/DescribeExpressionsUseCase";
 import { DescribeIndicatorsUseCase } from "./domain/usecases/DescribeIndicatorsUseCase";
 import { DescribeProgramIndicatorsUseCase } from "./domain/usecases/DescribeProgramIndicatorsUseCase";
@@ -97,7 +98,7 @@ export type Repositories = {
 };
 
 export function getCompositionRoot(repositories: Repositories) {
-    const describeExpressions = new DescribeExpressionsUseCase(repositories.expressionRepository);
+    const expressionDescriber = new ExpressionDescriber(repositories.expressionRepository);
 
     return {
         users: {
@@ -182,9 +183,9 @@ export function getCompositionRoot(repositories: Repositories) {
             ),
         },
         expressions: {
-            describe: describeExpressions,
-            describeIndicators: new DescribeIndicatorsUseCase(describeExpressions),
-            describeProgramIndicators: new DescribeProgramIndicatorsUseCase(describeExpressions),
+            describe: new DescribeExpressionsUseCase(expressionDescriber),
+            describeIndicators: new DescribeIndicatorsUseCase(expressionDescriber),
+            describeProgramIndicators: new DescribeProgramIndicatorsUseCase(expressionDescriber),
         },
     };
 }

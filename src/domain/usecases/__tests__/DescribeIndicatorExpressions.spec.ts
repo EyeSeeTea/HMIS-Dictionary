@@ -10,6 +10,7 @@ import { ExpressionDescription } from "$/domain/entities/ExpressionDescription";
 import { IndicatorFormula } from "$/domain/entities/IndicatorFormula";
 import { ProgramExpression } from "$/domain/entities/ProgramExpression";
 import { ExpressionRepository } from "$/domain/repositories/ExpressionRepository";
+import { ExpressionDescriber } from "$/domain/services/ExpressionDescriber";
 import { DescribeExpressionsUseCase } from "$/domain/usecases/DescribeExpressionsUseCase";
 import { DescribeIndicatorsUseCase } from "$/domain/usecases/DescribeIndicatorsUseCase";
 import { DescribeProgramIndicatorsUseCase } from "$/domain/usecases/DescribeProgramIndicatorsUseCase";
@@ -31,7 +32,7 @@ describe("DescribeExpressionsUseCase", () => {
         const { describe: describeFn, repository } = describing();
         const onProgress = vi.fn();
 
-        const texts = await new DescribeExpressionsUseCase(repository)
+        const texts = await new DescribeExpressionsUseCase(new ExpressionDescriber(repository))
             .execute("indicator", ["a", "b", "a", ""], onProgress)
             .toPromise();
 
@@ -45,7 +46,7 @@ describe("DescribeExpressionsUseCase", () => {
 describe("DescribeIndicatorsUseCase", () => {
     it("fills the texts", async () => {
         const { repository } = describing();
-        const useCase = new DescribeIndicatorsUseCase(new DescribeExpressionsUseCase(repository));
+        const useCase = new DescribeIndicatorsUseCase(new ExpressionDescriber(repository));
         const indicator = createIndicator({
             numerator: formula("#{a}"),
             denominator: formula("2"),
@@ -62,9 +63,7 @@ describe("DescribeIndicatorsUseCase", () => {
 describe("DescribeProgramIndicatorsUseCase", () => {
     it("rewrites filters with the given stages before describing them", async () => {
         const { describe: describeFn, repository } = describing();
-        const useCase = new DescribeProgramIndicatorsUseCase(
-            new DescribeExpressionsUseCase(repository)
-        );
+        const useCase = new DescribeProgramIndicatorsUseCase(new ExpressionDescriber(repository));
         const stage = createStage({
             id: "aaaaaaaaaaa",
             sections: [
@@ -92,7 +91,7 @@ describe("DescribeProgramIndicatorsUseCase", () => {
 
     it("shows the name of the stage in a filter of the stage, not its id", async () => {
         const useCase = new DescribeProgramIndicatorsUseCase(
-            new DescribeExpressionsUseCase({
+            new ExpressionDescriber({
                 describe: () =>
                     success(
                         ExpressionDescription.create({
