@@ -9,6 +9,7 @@ import {
 } from "$/domain/entities/SearchCatalog";
 import { HealthServiceRepository } from "$/domain/repositories/HealthServiceRepository";
 import { SearchRepository } from "$/domain/repositories/SearchRepository";
+import { getConfiguredHealthServices } from "./getConfiguredHealthServices";
 
 export type SearchStep =
     | "dataElements"
@@ -88,10 +89,8 @@ export class GetSearchCatalogUseCase {
 
     private getHealthServices(context: AccessContext): FutureData<HealthService[]> {
         const { settings } = context;
-        const groupSet = settings.healthServiceGroupSet;
-
-        return settings.showsHealthServiceColumns() && groupSet
-            ? this.healthServiceRepository.getHealthServices(groupSet.id)
+        return settings.showsHealthServiceColumns()
+            ? getConfiguredHealthServices(settings, this.healthServiceRepository)
             : Future.success([]);
     }
 }
