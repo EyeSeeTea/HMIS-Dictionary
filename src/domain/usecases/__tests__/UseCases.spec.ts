@@ -375,43 +375,48 @@ describe("GetSearchCatalogUseCase", () => {
 });
 
 describe("GetProgramAttributesUseCase", () => {
+    const registrationStatus = { id: "tea1", name: "Registration status" };
+    const notes = { id: "tea2", name: "Notes" };
+
+    function useCaseWithRegistrationStatusAndNotes() {
+        const attributeFields = {
+            shortName: "",
+            formName: "",
+            description: "",
+            valueType: "TEXT",
+            aggregationType: "",
+            mandatory: true,
+            visibility: [],
+        };
+        const attributes = [
+            ProgramAttribute.create({
+                ...attributeFields,
+                ...registrationStatus,
+                optionSet: createOptionSet(),
+            }),
+            ProgramAttribute.create({ ...attributeFields, ...notes, optionSet: undefined }),
+        ];
+        return new GetProgramAttributesUseCase(
+            fake<ProgramRepository>({
+                getAttributes: programId => success(programId === program.id ? attributes : []),
+            })
+        );
+    }
+
     it.each([
         { showLegacy: false, optionIds: ["o1"] },
         { showLegacy: true, optionIds: ["o1", "o2"] },
     ])(
         "returns attribute visibility and options with showLegacy=$showLegacy",
         async ({ showLegacy, optionIds }) => {
-            const attributeFields = {
-                id: "tea1",
-                name: "Registration status",
-                shortName: "",
-                formName: "",
-                description: "",
-                valueType: "TEXT",
-                aggregationType: "",
-                optionSet: createOptionSet(),
-                mandatory: true,
-                visibility: [],
-            };
-            const attribute = ProgramAttribute.create(attributeFields);
-            const freeTextAttribute = ProgramAttribute.create({
-                ...attributeFields,
-                id: "tea2",
-                name: "Notes",
-                optionSet: undefined,
-            });
-            const repository = fake<ProgramRepository>({
-                getAttributes: programId =>
-                    success(programId === program.id ? [attribute, freeTextAttribute] : []),
-            });
             const rules = [
                 createRule({
                     name: "Hide registration status",
-                    actions: [createAction({ type: "HIDEFIELD", attribute })],
+                    actions: [createAction({ type: "HIDEFIELD", attribute: registrationStatus })],
                 }),
             ];
 
-            const attributes = await new GetProgramAttributesUseCase(repository)
+            const attributes = await useCaseWithRegistrationStatusAndNotes()
                 .execute(program, rules, { showLegacy, legacyOptionIds: new Set(["o2"]) })
                 .toPromise();
 
