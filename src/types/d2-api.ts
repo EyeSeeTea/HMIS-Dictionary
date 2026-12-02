@@ -1,6 +1,5 @@
 import { D2Api as D2Api40 } from "d2-api-40";
 import { D2Api as D2Api42 } from "d2-api-42";
-import { getMockApiFromClass } from "d2-api-42";
 
 export type { MetadataPick } from "d2-api-42";
 export { CancelableResponse, isCancel } from "d2-api-42";
@@ -25,5 +24,3 @@ export async function getD2Api(options: D2ApiOptions): Promise<D2Api> {
 function isVersion40(version: string): boolean {
     return version.startsWith("2.40") || version.startsWith("40");
 }
-
-export const getMockApi = getMockApiFromClass(D2Api42);

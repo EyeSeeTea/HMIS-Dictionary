@@ -1,13 +1,11 @@
 import React from "react";
-import { LayoutPermissions, LayoutSettings, LayoutView } from "$/domain/entities/LayoutSettings";
+import { LayoutSettings, LayoutView } from "$/domain/entities/LayoutSettings";
 import { useAppContext } from "$/webapp/contexts/app-context";
 import { useFuture } from "$/webapp/hooks/useFuture";
 import { Loader } from "$/webapp/utils/Loader";
 
 export type LayoutAccess = {
     loader: Loader<LayoutSettings> | undefined;
-    /** Undefined until loaded: nothing is visible meanwhile. */
-    permissions: LayoutPermissions | undefined;
     canSeeSection: (section: string) => boolean;
     canSeeColumn: (section: string, column: string) => boolean;
 };
@@ -20,6 +18,7 @@ export function useLayoutPermissions(view: LayoutView): LayoutAccess {
         [compositionRoot, view, settings]
     );
 
+    // Nothing is visible until permissions are loaded.
     const permissions = React.useMemo(
         () =>
             loader?.type === "success"
@@ -30,7 +29,6 @@ export function useLayoutPermissions(view: LayoutView): LayoutAccess {
 
     return {
         loader,
-        permissions,
         canSeeSection: section => permissions?.canSeeSection(section) ?? false,
         canSeeColumn: (section, column) => permissions?.canSeeColumn(section, column) ?? false,
     };
