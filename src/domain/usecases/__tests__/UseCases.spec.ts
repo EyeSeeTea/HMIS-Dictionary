@@ -19,7 +19,7 @@ import { HealthServiceTranslations } from "$/domain/entities/HealthServiceTransl
 import { IndicatorFormula } from "$/domain/entities/IndicatorFormula";
 import { IndicatorVisualization } from "$/domain/entities/IndicatorVisualization";
 import { LayoutSettings } from "$/domain/entities/LayoutSettings";
-import { Program, ProgramResource } from "$/domain/entities/Program";
+import { Program, ProgramAttribute, ProgramResource } from "$/domain/entities/Program";
 import { ProgramExpression } from "$/domain/entities/ProgramExpression";
 import { AppSettingsRepository } from "$/domain/repositories/AppSettingsRepository";
 import { AttributeRepository } from "$/domain/repositories/AttributeRepository";
@@ -42,6 +42,7 @@ import { GetDataSetsUseCase } from "$/domain/usecases/GetDataSetsUseCase";
 import { GetHealthServiceContentUseCase } from "$/domain/usecases/GetHealthServiceContentUseCase";
 import { GetHealthServicesUseCase } from "$/domain/usecases/GetHealthServicesUseCase";
 import { GetLayoutSettingsUseCase } from "$/domain/usecases/GetLayoutSettingsUseCase";
+import { GetProgramAttributesUseCase } from "$/domain/usecases/GetProgramAttributesUseCase";
 import { GetProgramRelatedIndicatorsUseCase } from "$/domain/usecases/GetProgramRelatedIndicatorsUseCase";
 import { OrgUnitRepository } from "$/domain/repositories/OrgUnitRepository";
 import { GetProgramsUseCase } from "$/domain/usecases/GetProgramsUseCase";
@@ -371,6 +372,65 @@ describe("GetSearchCatalogUseCase", () => {
         expect(await run({ dossierConfigComplete: false })).toBe(0);
         expect(await run({ healthServiceGroupSet: undefined })).toBe(0);
     });
+});
+
+describe("GetProgramAttributesUseCase", () => {
+    it.each([
+        { showLegacy: false, optionIds: ["o1"] },
+        { showLegacy: true, optionIds: ["o1", "o2"] },
+    ])(
+        "returns attribute visibility and options with showLegacy=$showLegacy",
+        async ({ showLegacy, optionIds }) => {
+            const attributeFields = {
+                id: "tea1",
+                name: "Registration status",
+                shortName: "",
+                formName: "",
+                description: "",
+                valueType: "TEXT",
+                aggregationType: "",
+                optionSet: createOptionSet(),
+                mandatory: true,
+                visibility: [],
+            };
+            const attribute = ProgramAttribute.create(attributeFields);
+            const freeTextAttribute = ProgramAttribute.create({
+                ...attributeFields,
+                id: "tea2",
+                name: "Notes",
+                optionSet: undefined,
+            });
+            const repository = fake<ProgramRepository>({
+                getAttributes: programId =>
+                    success(programId === program.id ? [attribute, freeTextAttribute] : []),
+            });
+            const rules = [
+                createRule({
+                    name: "Hide registration status",
+                    actions: [createAction({ type: "HIDEFIELD", attribute })],
+                }),
+            ];
+
+            const attributes = await new GetProgramAttributesUseCase(repository)
+                .execute(program, rules, { showLegacy, legacyOptionIds: new Set(["o2"]) })
+                .toPromise();
+
+            expect(
+                attributes.map(({ id, visibility, optionSet }) => ({
+                    id,
+                    visibility,
+                    optionIds: optionSet?.options.map(option => option.id),
+                }))
+            ).toEqual([
+                {
+                    id: "tea1",
+                    visibility: [{ type: "HIDEFIELD", ruleName: "Hide registration status" }],
+                    optionIds,
+                },
+                { id: "tea2", visibility: [], optionIds: undefined },
+            ]);
+        }
+    );
 });
 
 describe("GetProgramsUseCase", () => {

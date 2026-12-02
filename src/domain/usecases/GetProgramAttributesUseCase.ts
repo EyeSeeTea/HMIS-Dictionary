@@ -12,17 +12,12 @@ export class GetProgramAttributesUseCase {
         rules: ProgramRule[],
         options: LegacyOptions
     ): FutureData<ProgramAttribute[]> {
-        const { showLegacy, legacyOptionIds } = options;
         const ruleSet = ProgramRuleSet.create({ rules });
 
-        return this.programRepository.getAttributes(program.id).map(attributes =>
-            attributes.map(attribute => ({
-                ...attribute,
-                visibility: ruleSet.attributeVisibility(attribute.id),
-                optionSet: showLegacy
-                    ? attribute.optionSet
-                    : attribute.optionSet?.withoutOptions(legacyOptionIds),
-            }))
-        );
+        return this.programRepository
+            .getAttributes(program.id)
+            .map(attributes =>
+                attributes.map(attribute => attribute.withRules(ruleSet).forDisplay(options))
+            );
     }
 }
