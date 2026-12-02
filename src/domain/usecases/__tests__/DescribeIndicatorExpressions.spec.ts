@@ -1,4 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
+import {
+    anything,
+    capture,
+    fnmock,
+    imock,
+    instance,
+    verify,
+    when,
+} from "@johanblumenberg/ts-mockito";
+import { describe, expect, it } from "vitest";
 import {
     createIndicator,
     createProgramIndicator,
@@ -6,6 +15,7 @@ import {
     createOptionSet,
     createStageDataElement,
 } from "$/domain/entities/__tests__/fixtures";
+import { Progress } from "$/domain/entities/Shared";
 import { ExpressionDescription } from "$/domain/entities/ExpressionDescription";
 import { IndicatorFormula } from "$/domain/entities/IndicatorFormula";
 import { ProgramExpression } from "$/domain/entities/ProgramExpression";
@@ -14,39 +24,44 @@ import { ExpressionDescriber } from "$/domain/services/ExpressionDescriber";
 import { DescribeExpressionsUseCase } from "$/domain/usecases/DescribeExpressionsUseCase";
 import { DescribeIndicatorsUseCase } from "$/domain/usecases/DescribeIndicatorsUseCase";
 import { DescribeProgramIndicatorsUseCase } from "$/domain/usecases/DescribeProgramIndicatorsUseCase";
-import { fake, success } from "./useCaseFixtures";
+import { success } from "./useCaseFixtures";
 
 const formula = (expression: string) => IndicatorFormula.create({ expression });
 
-const describing = () => {
-    const describe = vi.fn((_kind: string, expression: string) =>
+function givenExpressionDescriptions() {
+    const repository = imock<ExpressionRepository>();
+    when(repository.describe(anything(), anything())).thenCall((_kind, expression) =>
         success(
             ExpressionDescription.create({ result: { ok: true, text: `text of ${expression}` } })
         )
     );
-    return { describe, repository: fake<ExpressionRepository>({ describe }) };
-};
+    return repository;
+}
 
 describe("DescribeExpressionsUseCase", () => {
     it("makes one request per unique expression, and reports progress", async () => {
-        const { describe: describeFn, repository } = describing();
-        const onProgress = vi.fn();
+        const repository = givenExpressionDescriptions();
+        const onProgress = fnmock<(progress: Progress) => void>();
 
-        const texts = await new DescribeExpressionsUseCase(new ExpressionDescriber(repository))
-            .execute("indicator", ["a", "b", "a", ""], onProgress)
+        const texts = await new DescribeExpressionsUseCase(
+            new ExpressionDescriber(instance(repository))
+        )
+            .execute("indicator", ["a", "b", "a", ""], instance(onProgress))
             .toPromise();
 
-        expect(describeFn).toHaveBeenCalledTimes(2);
+        verify(repository.describe(anything(), anything())).twice();
         expect(texts.get("a")).toBe("text of a");
         expect(texts.get("b")).toBe("text of b");
-        expect(onProgress).toHaveBeenLastCalledWith({ current: 2, total: 2 });
+        expect(capture(onProgress).last()[0]).toEqual({ current: 2, total: 2 });
     });
 });
 
 describe("DescribeIndicatorsUseCase", () => {
     it("fills the texts", async () => {
-        const { repository } = describing();
-        const useCase = new DescribeIndicatorsUseCase(new ExpressionDescriber(repository));
+        const repository = givenExpressionDescriptions();
+        const useCase = new DescribeIndicatorsUseCase(
+            new ExpressionDescriber(instance(repository))
+        );
         const indicator = createIndicator({
             numerator: formula("#{a}"),
             denominator: formula("2"),
@@ -62,8 +77,10 @@ describe("DescribeIndicatorsUseCase", () => {
 
 describe("DescribeProgramIndicatorsUseCase", () => {
     it("rewrites filters with the given stages before describing them", async () => {
-        const { describe: describeFn, repository } = describing();
-        const useCase = new DescribeProgramIndicatorsUseCase(new ExpressionDescriber(repository));
+        const repository = givenExpressionDescriptions();
+        const useCase = new DescribeProgramIndicatorsUseCase(
+            new ExpressionDescriber(instance(repository))
+        );
         const stage = createStage({
             id: "aaaaaaaaaaa",
             sections: [
@@ -81,27 +98,18 @@ describe("DescribeProgramIndicatorsUseCase", () => {
 
         const [result] = await useCase.execute([programIndicator], [stage]).toPromise();
 
-        expect(describeFn).toHaveBeenCalledWith(
-            "programIndicatorFilter",
-            "#{aaaaaaaaaaa.de1} == 'Yes'"
-        );
+        verify(
+            repository.describe("programIndicatorFilter", "#{aaaaaaaaaaa.de1} == 'Yes'")
+        ).called();
         expect(result?.filterText).toBe("text of #{aaaaaaaaaaa.de1} == 'Yes'");
         expect(result?.expressionText).toBe("text of 1");
     });
 
     it("shows the name of the stage in a filter of the stage, not its id", async () => {
         const useCase = new DescribeProgramIndicatorsUseCase(
-            new ExpressionDescriber({
-                describe: () =>
-                    success(
-                        ExpressionDescription.create({
-                            result: {
-                                ok: true,
-                                text: "Program stage id =='aaaaaaaaaaa'  && x == 'bbbbbbbbbbb'",
-                            },
-                        })
-                    ),
-            } as ExpressionRepository)
+            new ExpressionDescriber(
+                givenDescriptionText("Program stage id =='aaaaaaaaaaa'  && x == 'bbbbbbbbbbb'")
+            )
         );
         const stage = createStage({ id: "aaaaaaaaaaa", name: "Consultation" });
         const programIndicator = createProgramIndicator({
@@ -116,3 +124,11 @@ describe("DescribeProgramIndicatorsUseCase", () => {
         expect(result?.filterText).toBe("Program stage == 'Consultation'  && x == 'bbbbbbbbbbb'");
     });
 });
+
+function givenDescriptionText(text: string) {
+    const repository = imock<ExpressionRepository>();
+    when(repository.describe(anything(), anything())).thenReturn(
+        success(ExpressionDescription.create({ result: { ok: true, text } }))
+    );
+    return instance(repository);
+}

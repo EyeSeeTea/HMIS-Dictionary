@@ -1,26 +1,33 @@
-import { describe, expect, it, vi } from "vitest";
+import { anything, capture, imock, instance, when } from "@johanblumenberg/ts-mockito";
+import { describe, expect, it } from "vitest";
 import { HealthServiceTranslations } from "$/domain/entities/HealthServiceTranslations";
 import { HealthServiceTextRepository } from "$/domain/repositories/HealthServiceTextRepository";
 import { SaveHealthServiceTextUseCase } from "$/domain/usecases/SaveHealthServiceTextUseCase";
-import { fake, success } from "./useCaseFixtures";
+import { success } from "./useCaseFixtures";
 
 describe("SaveHealthServiceTextUseCase", () => {
     it("reads the translations, changes the description and saves", async () => {
-        const saveTranslations = vi.fn(() => success(undefined));
-        const repository = fake<HealthServiceTextRepository>({
-            getTranslations: () =>
-                success(
-                    HealthServiceTranslations.create({
-                        healthServiceId: "hs1",
-                        translations: [{ property: "DESCRIPTION", locale: "fr", value: "kept" }],
-                    })
-                ),
-            saveTranslations,
-        });
+        const repository = givenExistingFrenchDescription();
 
-        await new SaveHealthServiceTextUseCase(repository).execute("hs1", "en", "new").toPromise();
+        await new SaveHealthServiceTextUseCase(instance(repository))
+            .execute("hs1", "en", "new")
+            .toPromise();
 
-        const [saved] = saveTranslations.mock.calls[0] as unknown as [HealthServiceTranslations];
+        const [saved] = capture(repository.saveTranslations).first();
         expect(saved.translations).toHaveLength(2);
     });
 });
+
+function givenExistingFrenchDescription() {
+    const repository = imock<HealthServiceTextRepository>();
+    when(repository.getTranslations(anything())).thenReturn(
+        success(
+            HealthServiceTranslations.create({
+                healthServiceId: "hs1",
+                translations: [{ property: "DESCRIPTION", locale: "fr", value: "kept" }],
+            })
+        )
+    );
+    when(repository.saveTranslations(anything())).thenReturn(success(undefined));
+    return repository;
+}

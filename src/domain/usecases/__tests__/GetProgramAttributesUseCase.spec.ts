@@ -1,15 +1,16 @@
+import { imock, instance, when } from "@johanblumenberg/ts-mockito";
 import { describe, expect, it } from "vitest";
 import { createOptionSet, createRule, createAction } from "$/domain/entities/__tests__/fixtures";
 import { ProgramAttribute } from "$/domain/entities/Program";
 import { ProgramRepository } from "$/domain/repositories/ProgramRepository";
 import { GetProgramAttributesUseCase } from "$/domain/usecases/GetProgramAttributesUseCase";
-import { fake, success, program } from "./useCaseFixtures";
+import { success, program } from "./useCaseFixtures";
 
 describe("GetProgramAttributesUseCase", () => {
     const registrationStatus = { id: "tea1", name: "Registration status" };
     const notes = { id: "tea2", name: "Notes" };
 
-    function useCaseWithRegistrationStatusAndNotes() {
+    function givenRegistrationStatusAndNotes() {
         const attributeFields = {
             shortName: "",
             formName: "",
@@ -27,11 +28,9 @@ describe("GetProgramAttributesUseCase", () => {
             }),
             ProgramAttribute.create({ ...attributeFields, ...notes, optionSet: undefined }),
         ];
-        return new GetProgramAttributesUseCase(
-            fake<ProgramRepository>({
-                getAttributes: programId => success(programId === program.id ? attributes : []),
-            })
-        );
+        const repository = imock<ProgramRepository>();
+        when(repository.getAttributes(program.id)).thenReturn(success(attributes));
+        return new GetProgramAttributesUseCase(instance(repository));
     }
 
     it.each([
@@ -47,7 +46,7 @@ describe("GetProgramAttributesUseCase", () => {
                 }),
             ];
 
-            const attributes = await useCaseWithRegistrationStatusAndNotes()
+            const attributes = await givenRegistrationStatusAndNotes()
                 .execute(program, rules, { showLegacy, legacyOptionIds: new Set(["o2"]) })
                 .toPromise();
 

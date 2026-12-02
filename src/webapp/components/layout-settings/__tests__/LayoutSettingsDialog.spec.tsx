@@ -1,9 +1,19 @@
+import {
+    anything,
+    capture,
+    fnmock,
+    imock,
+    instance,
+    verify,
+    when,
+} from "@johanblumenberg/ts-mockito";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, Mock, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { CompositionRoot } from "$/CompositionRoot";
 import { getTestCompositionRoot } from "$/tests/getTestCompositionRoot";
 import { Future } from "$/domain/entities/generic/Future";
 import { LayoutSettings } from "$/domain/entities/LayoutSettings";
+import { LayoutSettingsRepository } from "$/domain/repositories/LayoutSettingsRepository";
 import { Id } from "$/domain/entities/Ref";
 import { getReactComponent } from "$/utils/tests";
 import { LayoutSettingsDialog } from "$/webapp/components/layout-settings/LayoutSettingsDialog";
@@ -43,24 +53,24 @@ describe("LayoutSettingsDialog", () => {
     });
 
     it("applies without saving when nothing changed", async () => {
-        const { compositionRoot, save } = givenUserGroups([]);
+        const { compositionRoot, layouts } = givenUserGroups([]);
         const { onApplied } = renderDialog(compositionRoot, { storedGroup: "LjRqO9XzQPs" });
 
         applyChanges();
 
         await verifyChangesApplied(onApplied);
-        verifyNothingSaved(save);
+        verifyNothingSaved(layouts);
     });
 
     it("rejects unknown groups, and removes the warning when the groups are edited", async () => {
-        const { compositionRoot, save } = givenUserGroups(["known"]);
+        const { compositionRoot, layouts } = givenUserGroups(["known"]);
         renderDialog(compositionRoot, { storedGroup: "LjRqO9XzQPs" });
 
         await chooseGroup("Group known");
         applyChanges();
 
         await verifyWarning(unknownGroupWarning);
-        verifyNothingSaved(save);
+        verifyNothingSaved(layouts);
 
         removeGroup("LjRqO9XzQPs (not found)");
 
@@ -68,14 +78,14 @@ describe("LayoutSettingsDialog", () => {
     });
 
     it("saves the chosen groups and applies the changes", async () => {
-        const { compositionRoot, save } = givenUserGroups(["LjRqO9XzQPs", "known"]);
+        const { compositionRoot, layouts } = givenUserGroups(["LjRqO9XzQPs", "known"]);
         const { onApplied } = renderDialog(compositionRoot, { storedGroup: "LjRqO9XzQPs" });
 
         await chooseGroup("Group known");
         applyChanges();
 
         await verifyChangesApplied(onApplied);
-        verifySavedGroups(save, ["LjRqO9XzQPs", "known"]);
+        verifySavedGroups(layouts, ["LjRqO9XzQPs", "known"]);
     });
 });
 
@@ -83,28 +93,30 @@ describe("LayoutSettingsDialog", () => {
 
 /** The user groups of the instance, each one named "Group <id>". */
 function givenUserGroups(ids: Id[]) {
-    const save = vi.fn((_settings: LayoutSettings) => Future.success<Error, void>(undefined));
+    const layouts = imock<LayoutSettingsRepository>();
+    when(layouts.get(anything())).thenReturn(Future.success(undefined));
+    when(layouts.save(anything())).thenReturn(Future.success(undefined));
     const compositionRoot = getTestCompositionRoot({
-        layoutSettingsRepository: { get: () => Future.success(undefined), save },
+        layoutSettingsRepository: instance(layouts),
         userGroupRepository: {
             getAll: () => Future.success(ids.map(id => ({ id, name: `Group ${id}` }))),
             exists: () => Future.success(true),
         },
     });
 
-    return { compositionRoot, save };
+    return { compositionRoot, layouts };
 }
 
 /* Rendering and actions */
 
 /** The dialog of the Search screen, with the stored advanced user group. */
 function renderDialog(compositionRoot: CompositionRoot, { storedGroup }: { storedGroup: Id }) {
-    const onApplied = vi.fn();
+    const onApplied = fnmock<() => void>();
     getReactComponent(
         <LayoutSettingsDialog
             settings={LayoutSettings.defaults("search", storedGroup)}
             onClose={() => {}}
-            onApplied={onApplied}
+            onApplied={instance(onApplied)}
         />,
         { compositionRoot }
     );
@@ -168,15 +180,15 @@ function verifyNoWarning(message: string) {
     expect(screen.queryByText(message)).not.toBeInTheDocument();
 }
 
-async function verifyChangesApplied(onApplied: Mock) {
-    await waitFor(() => expect(onApplied).toHaveBeenCalled());
+async function verifyChangesApplied(onApplied: () => void) {
+    await waitFor(() => verify(onApplied()).called());
 }
 
-function verifyNothingSaved(save: ReturnType<typeof givenUserGroups>["save"]) {
-    expect(save).not.toHaveBeenCalled();
+function verifyNothingSaved(layouts: LayoutSettingsRepository) {
+    verify(layouts.save(anything())).never();
 }
 
-function verifySavedGroups(save: ReturnType<typeof givenUserGroups>["save"], ids: Id[]) {
-    expect(save).toHaveBeenCalledOnce();
-    expect(save.mock.calls[0]?.[0].advancedUserGroupIds).toEqual(ids);
+function verifySavedGroups(layouts: LayoutSettingsRepository, ids: Id[]) {
+    verify(layouts.save(anything())).once();
+    expect(capture(layouts.save).first()[0].advancedUserGroupIds).toEqual(ids);
 }

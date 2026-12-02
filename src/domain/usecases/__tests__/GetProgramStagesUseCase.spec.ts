@@ -1,3 +1,4 @@
+import { anything, imock, instance, when } from "@johanblumenberg/ts-mockito";
 import { describe, expect, it } from "vitest";
 import {
     createSettings,
@@ -6,9 +7,10 @@ import {
     createRule,
     createAction,
 } from "$/domain/entities/__tests__/fixtures";
+import { ProgramStage } from "$/domain/entities/ProgramStage";
 import { ProgramRepository } from "$/domain/repositories/ProgramRepository";
 import { GetProgramStagesUseCase } from "$/domain/usecases/GetProgramStagesUseCase";
-import { fake, success, program } from "./useCaseFixtures";
+import { success, program } from "./useCaseFixtures";
 
 const settings = createSettings();
 
@@ -30,7 +32,7 @@ describe("GetProgramStagesUseCase", () => {
             name: "Rule",
             actions: [createAction({ type: "ASSIGN", dataElement: { id: "de1", name: "D" } })],
         });
-        const repository = fake<ProgramRepository>({ getStages: () => success([stage]) });
+        const repository = givenStages([stage]);
 
         const [result] = await new GetProgramStagesUseCase(repository)
             .execute(program, [rule], settings, { showLegacy: false, legacyOptionIds: new Set() })
@@ -41,3 +43,9 @@ describe("GetProgramStagesUseCase", () => {
         expect(elements?.[0]?.calculation).toEqual({ type: "programRule", ruleNames: ["Rule"] });
     });
 });
+
+function givenStages(values: ProgramStage[]) {
+    const repository = imock<ProgramRepository>();
+    when(repository.getStages(anything())).thenReturn(success(values));
+    return instance(repository);
+}

@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { anything, capture, fnmock, instance, when } from "@johanblumenberg/ts-mockito";
+import { describe, expect, it } from "vitest";
 import { AppSettingsD2Repository } from "$/data/repositories/AppSettingsD2Repository";
 import { D2DataElement, toDataSet } from "$/data/repositories/DataSetD2Repository";
 import { fromStored, toStored } from "$/data/repositories/LayoutSettingsD2Repository";
@@ -26,16 +27,18 @@ describe("AppSettingsD2Repository", () => {
         notInUse_tag: "Old",
     };
 
-    const setup = (keys = stored) => {
-        const save = vi.fn(() => response(undefined));
+    const givenStoredSettings = (keys = stored) => {
+        const save =
+            fnmock<(key: string, value: unknown) => ReturnType<typeof response<undefined>>>();
+        when(save(anything(), anything())).thenReturn(response(undefined));
         const api = asApi({
-            dataStore: () => ({ get: (key: string) => response(keys[key]), save }),
+            dataStore: () => ({ get: (key: string) => response(keys[key]), save: instance(save) }),
         });
         return { save, repository: new AppSettingsD2Repository(api) };
     };
 
     it("reads each key, with defaults for what is missing", async () => {
-        const settings = await setup().repository.get().toPromise();
+        const settings = await givenStoredSettings().repository.get().toPromise();
 
         expect(settings.adminGroup).toEqual({ id: "g1", name: "Admins" });
         expect(settings.healthServiceGroupSet).toEqual({ id: "s1", name: "Services" });
@@ -54,18 +57,18 @@ describe("AppSettingsD2Repository", () => {
     });
 
     it("only writes the keys that change, in their stored format", async () => {
-        const { save, repository } = setup();
+        const { save, repository } = givenStoredSettings();
         const settings = await repository.get().toPromise();
 
         await repository
             .update({ blacklist: { ...settings.blacklist, dataSetIds: ["ds1", "ds2"] } })
             .toPromise();
 
-        expect(save.mock.calls).toEqual([["blacklist_dataSets", ["ds1", "ds2"]]]);
+        expect(capture(save).all()).toEqual([["blacklist_dataSets", ["ds1", "ds2"]]]);
     });
 
     it("stores the name as the value of the admin group, and the id for the group set", async () => {
-        const { save, repository } = setup({});
+        const { save, repository } = givenStoredSettings({});
 
         await repository
             .update({
@@ -74,24 +77,27 @@ describe("AppSettingsD2Repository", () => {
             })
             .toPromise();
 
-        expect(save.mock.calls).toEqual([
+        expect(capture(save).all()).toEqual([
             ["setup_userGroup", { value: "New", object: { id: "g2", name: "New" } }],
             ["setup_organisationUnitGroupSet", { value: "s2", object: { id: "s2", name: "Set" } }],
         ]);
     });
 
     it("clears the admin group and the group set, read back as not configured", async () => {
-        const { save, repository } = setup();
+        const { save, repository } = givenStoredSettings();
 
         await repository
             .update({ adminGroup: undefined, healthServiceGroupSet: undefined })
             .toPromise();
 
-        expect(save.mock.calls).toEqual([
+        expect(capture(save).all()).toEqual([
             ["setup_userGroup", {}],
             ["setup_organisationUnitGroupSet", {}],
         ]);
-        const cleared = await setup({ setup_userGroup: {}, setup_organisationUnitGroupSet: {} })
+        const cleared = await givenStoredSettings({
+            setup_userGroup: {},
+            setup_organisationUnitGroupSet: {},
+        })
             .repository.get()
             .toPromise();
         expect(cleared.adminGroup).toBeUndefined();
@@ -99,7 +105,7 @@ describe("AppSettingsD2Repository", () => {
     });
 
     it("uses the default metadata ids when not stored, and none when cleared", async () => {
-        const { save, repository } = setup();
+        const { save, repository } = givenStoredSettings();
         const settings = await repository.get().toPromise();
         expect(settings.metadataIds.icd10Attribute).toBe(defaultMetadataIds.icd10Attribute);
 
@@ -107,8 +113,8 @@ describe("AppSettingsD2Repository", () => {
             .update({ metadataIds: { ...settings.metadataIds, icd10Attribute: undefined } })
             .toPromise();
 
-        expect(save.mock.calls).toEqual([["metadata_icd10Attribute", { value: "" }]]);
-        const cleared = await setup({ metadata_icd10Attribute: { value: "" } })
+        expect(capture(save).all()).toEqual([["metadata_icd10Attribute", { value: "" }]]);
+        const cleared = await givenStoredSettings({ metadata_icd10Attribute: { value: "" } })
             .repository.get()
             .toPromise();
         expect(cleared.metadataIds.icd10Attribute).toBeUndefined();

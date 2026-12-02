@@ -1,43 +1,45 @@
+import { anything, capture, imock, instance, verify, when } from "@johanblumenberg/ts-mockito";
 import { defaultMetadataIds } from "$/domain/entities/MetadataIds";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createSettings } from "$/domain/entities/__tests__/fixtures";
-import { IndicatorVisualization } from "$/domain/entities/IndicatorVisualization";
 import { UserGroupRepository } from "$/domain/repositories/UserGroupRepository";
 import { VisualizationRepository } from "$/domain/repositories/VisualizationRepository";
 import { SaveIndicatorVisualizationUseCase } from "$/domain/usecases/SaveIndicatorVisualizationUseCase";
-import { fake, success } from "./useCaseFixtures";
+import { success } from "./useCaseFixtures";
 
-const settings = createSettings();
 const source = { kind: "programIndicator", id: "pi1", name: "Program indicator" } as const;
 
 describe("SaveIndicatorVisualizationUseCase", () => {
     it("shares it with all users only if the group exists", async () => {
-        const save = vi.fn((_visualization: IndicatorVisualization) => success("uid"));
-        const useCase = new SaveIndicatorVisualizationUseCase(
-            fake<UserGroupRepository>({ exists: () => success(false) }),
-            fake<VisualizationRepository>({ save })
-        );
+        const { useCase, visualizations } = givenSharingGroup(false);
 
         const id = await useCase.execute(source, createSettings()).toPromise();
 
         expect(id).toBe("uid");
-        expect(save.mock.calls[0]?.[0].allUsersGroupId).toBeUndefined();
+        expect(capture(visualizations.save).first()[0].allUsersGroupId).toBeUndefined();
     });
 
     it("shares it with the group chosen in Admin", async () => {
-        const exists = vi.fn((_id: string) => success(true));
-        const save = vi.fn((_visualization: IndicatorVisualization) => success("uid"));
-        const useCase = new SaveIndicatorVisualizationUseCase(
-            fake<UserGroupRepository>({ exists }),
-            fake<VisualizationRepository>({ save })
-        );
+        const { useCase, groups, visualizations } = givenSharingGroup(true);
         const settings = createSettings({
             metadataIds: { ...defaultMetadataIds, allUsersGroup: "everyone" },
         });
 
         await useCase.execute(source, settings).toPromise();
 
-        expect(exists).toHaveBeenCalledWith("everyone");
-        expect(save.mock.calls[0]?.[0].allUsersGroupId).toBe("everyone");
+        verify(groups.exists("everyone")).called();
+        expect(capture(visualizations.save).first()[0].allUsersGroupId).toBe("everyone");
     });
 });
+
+function givenSharingGroup(exists: boolean) {
+    const groups = imock<UserGroupRepository>();
+    when(groups.exists(anything())).thenReturn(success(exists));
+    const visualizations = imock<VisualizationRepository>();
+    when(visualizations.save(anything())).thenReturn(success("uid"));
+    return {
+        useCase: new SaveIndicatorVisualizationUseCase(instance(groups), instance(visualizations)),
+        groups,
+        visualizations,
+    };
+}

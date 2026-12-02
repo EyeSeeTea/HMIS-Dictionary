@@ -1,5 +1,6 @@
+import { anything, deepEqual, fnmock, instance, verify } from "@johanblumenberg/ts-mockito";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
     DataTable,
     DataTableColumn,
@@ -73,7 +74,9 @@ describe("DataTable", () => {
 
     it("reports the rows once, even when the array of columns is new", () => {
         const onPageRowsChange = givenARowsListener();
-        const { renderAgainWithNewColumns } = renderTable({ onPageRowsChange });
+        const { renderAgainWithNewColumns } = renderTable({
+            onPageRowsChange: instance(onPageRowsChange),
+        });
 
         renderAgainWithNewColumns();
 
@@ -84,7 +87,7 @@ describe("DataTable", () => {
 /* Preconditions */
 
 function givenARowsListener() {
-    return vi.fn((_rows: Row[]) => undefined);
+    return fnmock<(rows: Row[]) => void>();
 }
 
 /* Rendering and actions */
@@ -137,6 +140,6 @@ function getColumnValues(index: number) {
 }
 
 function verifyReportedOnce(onPageRowsChange: (rows: Row[]) => void, expected: Row[]) {
-    expect(onPageRowsChange).toHaveBeenCalledOnce();
-    expect(onPageRowsChange).toHaveBeenCalledWith(expected);
+    verify(onPageRowsChange(anything())).once();
+    verify(onPageRowsChange(deepEqual(expected))).once();
 }

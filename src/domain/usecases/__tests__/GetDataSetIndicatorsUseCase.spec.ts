@@ -1,11 +1,13 @@
+import { imock, instance, when } from "@johanblumenberg/ts-mockito";
 import { describe, expect, it } from "vitest";
 import { createIndicator, createSettings } from "$/domain/entities/__tests__/fixtures";
 import { createUser } from "$/domain/entities/__tests__/userFixtures";
 import { DataSet } from "$/domain/entities/DataSet";
 import { IndicatorFormula } from "$/domain/entities/IndicatorFormula";
+import { Indicator } from "$/domain/entities/Indicator";
 import { IndicatorRepository } from "$/domain/repositories/IndicatorRepository";
 import { GetDataSetIndicatorsUseCase } from "$/domain/usecases/GetDataSetIndicatorsUseCase";
-import { fake, success } from "./useCaseFixtures";
+import { success } from "./useCaseFixtures";
 
 const settings = createSettings();
 
@@ -41,7 +43,7 @@ describe("GetDataSetIndicatorsUseCase", () => {
                 groupIds: ["blacklistedIg"],
             }),
         ];
-        const repository = fake<IndicatorRepository>({ getForDataSets: () => success(indicators) });
+        const repository = givenIndicators(indicators);
 
         const result = await new GetDataSetIndicatorsUseCase(repository)
             .execute(dataSet, context)
@@ -50,3 +52,9 @@ describe("GetDataSetIndicatorsUseCase", () => {
         expect(result.map(indicator => indicator.id)).toEqual(["yes", "bare", "assigned"]);
     });
 });
+
+function givenIndicators(values: Indicator[]) {
+    const repository = imock<IndicatorRepository>();
+    when(repository.getForDataSets()).thenReturn(success(values));
+    return instance(repository);
+}

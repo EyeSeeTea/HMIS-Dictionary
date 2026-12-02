@@ -1,3 +1,4 @@
+import { anything, capture, imock, instance, verify, when } from "@johanblumenberg/ts-mockito";
 import { MemoryRouter } from "react-router-dom";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -6,10 +7,7 @@ import { getTestCompositionRoot } from "$/tests/getTestCompositionRoot";
 import { getTestRepositories } from "$/data/repositories/testRepositories";
 import { Future } from "$/domain/entities/generic/Future";
 import { HealthService } from "$/domain/entities/HealthService";
-import {
-    HealthServiceTranslations,
-    Translation,
-} from "$/domain/entities/HealthServiceTranslations";
+import { Translation } from "$/domain/entities/HealthServiceTranslations";
 import { Locale } from "$/domain/entities/Shared";
 import { HealthServiceTextRepository } from "$/domain/repositories/HealthServiceTextRepository";
 import { getReactComponent } from "$/utils/tests";
@@ -99,7 +97,7 @@ describe("DossierEditor", () => {
     });
 
     it("saves the edited description in the chosen language", async () => {
-        const { compositionRoot, saveTranslations } = givenAnEditableDescription({
+        const { compositionRoot, textRepositoryMock } = givenAnEditableDescription({
             en: "<p>Original</p>",
             fr: "<p>Texte</p>",
         });
@@ -110,7 +108,7 @@ describe("DossierEditor", () => {
         writeDescription("<p>Nouveau texte</p>");
         clickOnSave();
 
-        await verifySavedTranslations(saveTranslations, [
+        await verifySavedTranslations(textRepositoryMock, [
             { property: "DESCRIPTION", locale: "fr", value: "<p>Nouveau texte</p>" },
         ]);
     });
@@ -188,15 +186,19 @@ function givenADossier(dossier: Partial<Dossier> = {}): CompositionRoot {
 }
 
 function givenAnEditableDescription(descriptions: Partial<Record<Locale, string>>) {
-    const saveTranslations = vi.fn((_translations: HealthServiceTranslations) =>
-        success<void>(undefined)
+    const textRepositoryMock = imock<HealthServiceTextRepository>();
+    when(textRepositoryMock.getText(anything(), anything())).thenCall(
+        (_id: string, locale: Locale) => success(descriptions[locale] ?? "")
     );
-    const compositionRoot = givenATextRepository({
-        getText: (_id, locale) => success(descriptions[locale] ?? ""),
-        saveTranslations,
+    when(textRepositoryMock.getTranslations(anything())).thenCall(
+        getTestRepositories().healthServiceTextRepository.getTranslations
+    );
+    when(textRepositoryMock.saveTranslations(anything())).thenReturn(success<void>(undefined));
+    const compositionRoot = getTestCompositionRoot({
+        healthServiceTextRepository: instance(textRepositoryMock),
     });
 
-    return { compositionRoot, saveTranslations };
+    return { compositionRoot, textRepositoryMock };
 }
 
 function givenAFailingSave({ description }: { description: string }): CompositionRoot {
@@ -327,11 +329,11 @@ async function verifySaveFailed() {
 }
 
 async function verifySavedTranslations(
-    saveTranslations: ReturnType<typeof givenAnEditableDescription>["saveTranslations"],
+    textRepositoryMock: HealthServiceTextRepository,
     expected: Translation[]
 ) {
-    await waitFor(() => expect(saveTranslations).toHaveBeenCalled());
-    const [saved] = saveTranslations.mock.calls[0] ?? [];
+    await waitFor(() => verify(textRepositoryMock.saveTranslations(anything())).called());
+    const [saved] = capture(textRepositoryMock.saveTranslations).first();
     expect(saved?.translations).toEqual(expected);
 }
 

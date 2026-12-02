@@ -1,22 +1,21 @@
+import { anything, deepEqual, imock, instance, verify, when } from "@johanblumenberg/ts-mockito";
 import { defaultMetadataIds } from "$/domain/entities/MetadataIds";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createSettings } from "$/domain/entities/__tests__/fixtures";
 import { ProgramResource } from "$/domain/entities/Program";
 import { ProgramRepository } from "$/domain/repositories/ProgramRepository";
 import { GetProgramResourcesUseCase } from "$/domain/usecases/GetProgramResourcesUseCase";
-import { fake, success, program } from "./useCaseFixtures";
+import { success, program } from "./useCaseFixtures";
 
 describe("GetProgramResourcesUseCase", () => {
     it("GetProgramResources makes no request without resources", async () => {
-        const getResources = vi.fn(() => success([]));
-        const getEventResources = vi.fn(() => success([]));
-        const repository = fake<ProgramRepository>({ getResources, getEventResources });
+        const repository = givenProgramResources([], []);
 
-        await new GetProgramResourcesUseCase(repository)
+        await new GetProgramResourcesUseCase(instance(repository))
             .execute(program, createSettings())
             .toPromise();
 
-        expect(getResources).not.toHaveBeenCalled();
+        verify(repository.getResources(anything())).never();
     });
 
     it("GetProgramResources lists the chosen ones first, without repeating them", async () => {
@@ -26,16 +25,12 @@ describe("GetProgramResourcesUseCase", () => {
             description: "",
             type,
         });
-        const getResources = vi.fn((_ids: string[]) =>
-            success([resource("dash", "dashboards"), resource("chart", "eventCharts")])
+        const repository = givenProgramResources(
+            [resource("dash", "dashboards"), resource("chart", "eventCharts")],
+            [resource("chart", "eventCharts"), resource("report", "eventReports")]
         );
-        const repository = fake<ProgramRepository>({
-            getResources,
-            getEventResources: () =>
-                success([resource("chart", "eventCharts"), resource("report", "eventReports")]),
-        });
 
-        const resources = await new GetProgramResourcesUseCase(repository)
+        const resources = await new GetProgramResourcesUseCase(instance(repository))
             .execute(
                 {
                     ...program,
@@ -51,7 +46,14 @@ describe("GetProgramResourcesUseCase", () => {
             )
             .toPromise();
 
-        expect(getResources).toHaveBeenCalledWith(["dash", "chart"]);
+        verify(repository.getResources(deepEqual(["dash", "chart"]))).called();
         expect(resources.map(({ id }) => id)).toEqual(["dash", "chart", "report"]);
     });
 });
+
+function givenProgramResources(resources: ProgramResource[], eventResources: ProgramResource[]) {
+    const repository = imock<ProgramRepository>();
+    when(repository.getResources(anything())).thenReturn(success(resources));
+    when(repository.getEventResources(anything())).thenReturn(success(eventResources));
+    return repository;
+}

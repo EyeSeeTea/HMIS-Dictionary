@@ -1,5 +1,6 @@
+import { fnmock, instance, verify } from "@johanblumenberg/ts-mockito";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { TableConfig } from "@eyeseetea/d2-ui-components";
 import { Cancellation, Future } from "$/domain/entities/generic/Future";
 import { Paginated } from "$/domain/entities/generic/Pagination";
@@ -27,7 +28,7 @@ describe("useObjectsTableFuture", () => {
 
             act(() => view.result.current.reload());
 
-            await waitFor(() => expect(source.cancel).toHaveBeenCalledTimes(1));
+            await waitFor(() => verify(source.cancel()).once());
         });
 
         it("ignores the response of the cancelled request", async () => {
@@ -51,7 +52,7 @@ describe("useObjectsTableFuture", () => {
 
         view.unmount();
 
-        await waitFor(() => expect(source.cancel).toHaveBeenCalledTimes(1));
+        await waitFor(() => verify(source.cancel()).once());
     });
 });
 
@@ -67,7 +68,7 @@ const config: TableConfig<Row> = {
    does (see apiToFuture). */
 function createRowsSource() {
     const resolvers: ((rows: Row[]) => void)[] = [];
-    const cancel = vi.fn();
+    const cancel = fnmock<() => void>();
 
     const getRows: GetRowsFuture<Row> = () =>
         Future.fromComputation<Error, Paginated<Row>>((resolve, reject) => {
@@ -79,7 +80,7 @@ function createRowsSource() {
             );
 
             return () => {
-                cancel();
+                instance(cancel)();
                 reject(new Cancellation());
             };
         });

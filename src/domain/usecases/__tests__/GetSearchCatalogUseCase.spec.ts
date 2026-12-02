@@ -1,11 +1,20 @@
-import { describe, expect, it, vi } from "vitest";
+import {
+    anything,
+    capture,
+    fnmock,
+    imock,
+    instance,
+    verify,
+    when,
+} from "@johanblumenberg/ts-mockito";
+import { describe, expect, it } from "vitest";
 import { createSettings } from "$/domain/entities/__tests__/fixtures";
 import { createUser } from "$/domain/entities/__tests__/userFixtures";
 import { HealthService } from "$/domain/entities/HealthService";
 import { HealthServiceRepository } from "$/domain/repositories/HealthServiceRepository";
 import { SearchRepository } from "$/domain/repositories/SearchRepository";
-import { GetSearchCatalogUseCase } from "$/domain/usecases/GetSearchCatalogUseCase";
-import { fake, success } from "./useCaseFixtures";
+import { GetSearchCatalogUseCase, SearchStep } from "$/domain/usecases/GetSearchCatalogUseCase";
+import { success } from "./useCaseFixtures";
 
 const settings = createSettings();
 
@@ -16,24 +25,20 @@ const context = { user, settings };
 const healthService = HealthService.create({ id: "hs1", code: "A_B_CD1", name: "Surgery" });
 
 describe("GetSearchCatalogUseCase", () => {
-    const search = fake<SearchRepository>({
-        getDataElements: () => success([]),
-        getPrograms: () => success([]),
-        getCategoryOptionCombos: () => success([]),
-        getProgramIndicators: () => success([]),
-        getIndicators: () => success([]),
-    });
-
     it("reports the steps in order", async () => {
-        const onStep = vi.fn();
+        const onStep = fnmock<(step: SearchStep) => void>();
         const useCase = new GetSearchCatalogUseCase(
-            fake<HealthServiceRepository>({ getHealthServices: () => success([]) }),
-            search
+            instance(givenHealthServices([])),
+            givenEmptySearch()
         );
 
-        await useCase.execute(context, onStep).toPromise();
+        await useCase.execute(context, instance(onStep)).toPromise();
 
-        expect(onStep.mock.calls.map(([step]) => step)).toEqual([
+        expect(
+            capture(onStep)
+                .all()
+                .map(([step]) => step)
+        ).toEqual([
             "dataElements",
             "programs",
             "categoryOptionCombos",
@@ -44,18 +49,31 @@ describe("GetSearchCatalogUseCase", () => {
 
     it("only loads health services when the flag is on and there is a group set", async () => {
         const run = async (attrs: Parameters<typeof createSettings>[0]) => {
-            const getHealthServices = vi.fn(() => success([healthService]));
-            await new GetSearchCatalogUseCase(
-                fake<HealthServiceRepository>({ getHealthServices }),
-                search
-            )
+            const healthServices = givenHealthServices([healthService]);
+            await new GetSearchCatalogUseCase(instance(healthServices), givenEmptySearch())
                 .execute({ user, settings: createSettings(attrs) })
                 .toPromise();
-            return getHealthServices.mock.calls.length;
+            return verify(healthServices.getHealthServices(anything()));
         };
 
-        expect(await run({})).toBe(1);
-        expect(await run({ dossierConfigComplete: false })).toBe(0);
-        expect(await run({ healthServiceGroupSet: undefined })).toBe(0);
+        (await run({})).once();
+        (await run({ dossierConfigComplete: false })).never();
+        (await run({ healthServiceGroupSet: undefined })).never();
     });
 });
+
+function givenHealthServices(services: HealthService[]) {
+    const repository = imock<HealthServiceRepository>();
+    when(repository.getHealthServices(anything())).thenReturn(success(services));
+    return repository;
+}
+
+function givenEmptySearch() {
+    const repository = imock<SearchRepository>();
+    when(repository.getDataElements()).thenReturn(success([]));
+    when(repository.getPrograms()).thenReturn(success([]));
+    when(repository.getCategoryOptionCombos()).thenReturn(success([]));
+    when(repository.getProgramIndicators()).thenReturn(success([]));
+    when(repository.getIndicators()).thenReturn(success([]));
+    return instance(repository);
+}

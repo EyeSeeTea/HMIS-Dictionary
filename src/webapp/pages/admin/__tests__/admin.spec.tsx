@@ -1,5 +1,14 @@
+import {
+    anything,
+    capture,
+    fnmock,
+    imock,
+    instance,
+    verify,
+    when,
+} from "@johanblumenberg/ts-mockito";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, Mock, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CompositionRoot } from "$/CompositionRoot";
 import { getTestCompositionRoot } from "$/tests/getTestCompositionRoot";
 import { createSettings } from "$/domain/entities/__tests__/fixtures";
@@ -7,6 +16,7 @@ import { AppSettingsAttrs } from "$/domain/entities/AppSettings";
 import { Future } from "$/domain/entities/generic/Future";
 import { HealthService } from "$/domain/entities/HealthService";
 import { defaultMetadataIds } from "$/domain/entities/MetadataIds";
+import { AppSettingsRepository } from "$/domain/repositories/AppSettingsRepository";
 import { NamedRef } from "$/domain/entities/Ref";
 import { getReactComponent } from "$/utils/tests";
 import { AdminPage } from "$/webapp/pages/admin/AdminPage";
@@ -28,7 +38,7 @@ describe("AdminPage", () => {
 
     it("saves only the blacklisted data sets, chosen by name, and reloads the app", async () => {
         const reload = givenAReloadableApp();
-        const { compositionRoot, update } = givenAnInstance({
+        const { compositionRoot, settings } = givenAnInstance({
             dataSets: [
                 { id: "ds1", name: "Data set 1" },
                 { id: "ds2", name: "Data set 2" },
@@ -41,7 +51,7 @@ describe("AdminPage", () => {
         submitBlacklistedDataSets();
 
         await verifyAppReloads(reload);
-        verifySavedChanges(update, {
+        verifySavedChanges(settings, {
             blacklist: {
                 ...createSettings().blacklist,
                 dataSetIds: ["blacklistedDs", "ds2", "ds1"],
@@ -51,14 +61,14 @@ describe("AdminPage", () => {
 
     it("clears the group to share tables with, keeping the other metadata settings", async () => {
         const reload = givenAReloadableApp();
-        const { compositionRoot, update } = givenAnInstance();
+        const { compositionRoot, settings } = givenAnInstance();
         renderAdmin(compositionRoot);
 
         await chooseNoSharingGroup();
         submitSharingGroup();
 
         await verifyAppReloads(reload);
-        verifySavedChanges(update, {
+        verifySavedChanges(settings, {
             metadataIds: { ...defaultMetadataIds, allUsersGroup: undefined },
         });
     });
@@ -68,8 +78,8 @@ describe("AdminPage", () => {
 
 /** The page reloads the app after saving: the reload is replaced until the end of the test. */
 function givenAReloadableApp() {
-    const reload = vi.fn();
-    vi.stubGlobal("location", { ...window.location, reload });
+    const reload = fnmock<() => void>();
+    vi.stubGlobal("location", { ...window.location, reload: instance(reload) });
     return reload;
 }
 
@@ -78,7 +88,9 @@ function givenAnInstance({
     healthServices = [HealthService.create({ id: "h", code: "A_B_C", name: "H" })],
     dataSets = [],
 }: { healthServices?: HealthService[]; dataSets?: NamedRef[] } = {}) {
-    const update = vi.fn((_changes: Partial<AppSettingsAttrs>) => success(undefined));
+    const settings = imock<AppSettingsRepository>();
+    when(settings.get()).thenReturn(success(createSettings()));
+    when(settings.update(anything())).thenReturn(success(undefined));
     const compositionRoot = getTestCompositionRoot({
         userGroupRepository: {
             getAll: () =>
@@ -108,13 +120,10 @@ function givenAnInstance({
         metadataListRepository: {
             getAll: model => success(model === "dataSets" ? dataSets : []),
         },
-        appSettingsRepository: {
-            get: () => success(createSettings()),
-            update,
-        },
+        appSettingsRepository: instance(settings),
     });
 
-    return { compositionRoot, update };
+    return { compositionRoot, settings };
 }
 
 /* Rendering and actions */
@@ -178,14 +187,11 @@ function verifyBlacklistedDataSetIsShown(name: string) {
     expect(within(screen.getByTestId("ids-submitDS")).getByText(name)).toBeInTheDocument();
 }
 
-async function verifyAppReloads(reload: Mock) {
-    await waitFor(() => expect(reload).toHaveBeenCalled());
+async function verifyAppReloads(reload: () => void) {
+    await waitFor(() => verify(reload()).called());
 }
 
-function verifySavedChanges(
-    update: ReturnType<typeof givenAnInstance>["update"],
-    changes: Partial<AppSettingsAttrs>
-) {
-    expect(update).toHaveBeenCalledOnce();
-    expect(update.mock.calls[0]?.[0]).toEqual(changes);
+function verifySavedChanges(settings: AppSettingsRepository, changes: Partial<AppSettingsAttrs>) {
+    verify(settings.update(anything())).once();
+    expect(capture(settings.update).first()[0]).toEqual(changes);
 }
