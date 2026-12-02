@@ -2,7 +2,6 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CompositionRoot } from "$/CompositionRoot";
 import { getTestCompositionRoot } from "$/tests/getTestCompositionRoot";
-import { createIndicator } from "$/domain/entities/__tests__/fixtures";
 import { Future } from "$/domain/entities/generic/Future";
 import { getReactComponent } from "$/utils/tests";
 import { VisualizationLink } from "$/webapp/components/visualization-link/VisualizationLink";
@@ -40,7 +39,12 @@ function givenAFailingSave(reason: string) {
 }
 
 function renderComponent(compositionRoot: CompositionRoot) {
-    getReactComponent(<VisualizationLink source={createIndicator()} />, { compositionRoot });
+    getReactComponent(
+        <VisualizationLink
+            source={{ kind: "programIndicator", id: "pi1", name: "Program indicator" }}
+        />,
+        { compositionRoot }
+    );
 }
 
 function getViewTableButton() {

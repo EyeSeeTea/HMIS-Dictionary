@@ -90,7 +90,12 @@ export const RelatedIndicatorsSection: React.FC<Props> = React.memo(props => {
                 key: "visualization",
                 header: t.dos_Visualization(),
                 helpText: help.programs_i_visualization_help(),
-                render: i => <VisualizationLink source={i} variant="link" />,
+                render: ({ id, name, numerator, denominator }) => (
+                    <VisualizationLink
+                        source={{ kind: "indicator", id, name, numerator, denominator }}
+                        variant="link"
+                    />
+                ),
             },
         ],
         canSeeColumn,

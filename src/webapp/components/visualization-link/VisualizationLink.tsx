@@ -2,13 +2,12 @@ import React from "react";
 import { Button } from "@dhis2/ui";
 import { IconLaunch16 } from "@dhis2/ui-icons";
 import { useSnackbar } from "@eyeseetea/d2-ui-components";
-import { Indicator } from "$/domain/entities/Indicator";
-import { ProgramIndicator } from "$/domain/entities/ProgramIndicator";
+import { IndicatorVisualizationSource } from "$/domain/entities/IndicatorVisualization";
 import i18n from "$/utils/i18n";
 import { useAppContext } from "$/webapp/contexts/app-context";
 
 export type VisualizationLinkProps = {
-    source: Indicator | ProgramIndicator;
+    source: IndicatorVisualizationSource;
     /** A button (Search) or a link (the tables of Programs). */
     variant?: "button" | "link";
 };

@@ -9,7 +9,7 @@ import { FormulaDialog } from "$/webapp/pages/search/FormulaDialog";
 import { FormulaView } from "$/webapp/pages/search/FormulaView";
 import { HighlightedText } from "$/webapp/pages/search/HighlightedText";
 import { searchPageSizes } from "$/webapp/pages/search/searchColumns";
-import { SearchTableRow, toIndicator } from "$/webapp/pages/search/searchRows";
+import { SearchTableRow } from "$/webapp/pages/search/searchRows";
 import { columnTexts, searchTexts } from "$/webapp/pages/search/searchTexts";
 import { Maybe } from "$/utils/ts-utils";
 import css from "./SearchTable.module.css";
@@ -56,11 +56,21 @@ export const SearchTable: React.FC<SearchTableProps> = React.memo(props => {
 
             switch (column) {
                 case "object_name": {
-                    const indicator = toIndicator(item.object);
+                    const { object } = item;
                     return (
                         <>
                             {highlighted}
-                            {indicator && <VisualizationLink source={indicator} />}
+                            {object.type === "indicator" && (
+                                <VisualizationLink
+                                    source={{
+                                        kind: "indicator",
+                                        id: object.id,
+                                        name: object.name,
+                                        numerator: object.numerator,
+                                        denominator: object.denominator,
+                                    }}
+                                />
+                            )}
                         </>
                     );
                 }
