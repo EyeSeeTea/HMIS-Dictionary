@@ -12,9 +12,24 @@ const base = { code: "", shortName: "short", formName: "form", description: "des
 
 const sources: SearchSources = {
     programs: [
-        { id: "p1", name: "Line list", code: "P1", dataElementIds: ["trackerDe"] },
-        { id: "p2", name: "~Hidden program", code: "P2", dataElementIds: ["trackerDe"] },
-        { id: "p3", name: "Unrelated", code: "P3", dataElementIds: [] },
+        {
+            id: "p1",
+            name: "Line list",
+            code: "P1",
+            attributeValues: [
+                { attributeId: "other", value: "HSV_CD2" },
+                { attributeId: SERVICE_ATTRIBUTE, value: "HSV_CD1" },
+            ],
+            dataElementIds: ["trackerDe"],
+        },
+        {
+            id: "p2",
+            name: "~Hidden program",
+            code: "P2",
+            attributeValues: [{ attributeId: SERVICE_ATTRIBUTE, value: "HSV_CD2" }],
+            dataElementIds: ["trackerDe"],
+        },
+        { id: "p3", name: "Unrelated", code: "P3", attributeValues: [], dataElementIds: [] },
     ],
     dataElements: [
         {
@@ -119,7 +134,10 @@ const sources: SearchSources = {
     ],
 };
 
-const healthServices = [HealthService.create({ id: "hs1", code: "OUG_HSV_CD1", name: "Surgery" })];
+const healthServices = [
+    HealthService.create({ id: "hs1", code: "OUG_HSV_CD1", name: "Surgery" }),
+    HealthService.create({ id: "hs2", code: "OUG_HSV_CD2", name: "Maternity" }),
+];
 const settings = createSettings();
 const user = createUser();
 const admin = createUser({ userGroups: [{ id: "x", name: "Admins" }] });
@@ -203,6 +221,10 @@ describe("SearchCatalog", () => {
         const object = catalog.objects.find(object => object.id === "de1");
 
         expect(object?.type === "dataElement" && object.healthServices).toHaveLength(1);
+    });
+
+    it("finds health services of tracker data elements on their programs by attribute id, without hidden programs", () => {
+        expect(row("trackerDe").columns.service_name).toBe("Surgery");
     });
 
     it("finds health services on indicator groups from the first attribute", () => {

@@ -74,9 +74,7 @@ export class SearchD2Repository implements SearchRepository {
         return apiToFuture(
             this.api.models.programs.get({
                 fields: {
-                    id: true,
-                    code: true,
-                    displayName: true,
+                    ...groupFields,
                     programStages: {
                         programStageDataElements: { dataElement: { id: true } },
                     },
@@ -85,9 +83,7 @@ export class SearchD2Repository implements SearchRepository {
             })
         ).map(({ objects }) =>
             objects.map(program => ({
-                id: program.id,
-                code: text(program.code),
-                name: program.displayName,
+                ...toGroup(program),
                 dataElementIds: program.programStages.flatMap(stage =>
                     stage.programStageDataElements.map(({ dataElement }) => dataElement.id)
                 ),
