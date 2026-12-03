@@ -98,6 +98,7 @@ export const DataSetsPage: React.FC = React.memo(() => {
     ];
     const printColumns = getColumnGroups(layout, [
         { table: "sections", title: i18n.t("Data Elements Columns") },
+        { table: "categoryCombinations", title: i18n.t("Category Combination Columns") },
         { table: "indicators", title: i18n.t("Indicator Columns") },
     ]);
 
