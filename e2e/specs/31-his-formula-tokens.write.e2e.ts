@@ -59,7 +59,7 @@ test.describe("HIS: more formula tokens", () => {
                 await search.filterById(id);
                 const cell = await search.table.cell(0, NUMERATOR);
 
-                await expect(cell).toContainText(group.displayName);
+                await expect(cell).toContainText(`${group.displayName} (dataElementGroup)`);
                 await expect(cell).toContainText(element.displayName);
                 await expect(cell).toContainText(option.displayName);
                 await expect(cell).toContainText(tracker.displayName);

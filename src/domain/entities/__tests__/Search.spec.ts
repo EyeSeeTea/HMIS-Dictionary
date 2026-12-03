@@ -222,7 +222,7 @@ describe("SearchCatalog", () => {
         const { columns, raw } = row("ind1");
 
         expect(columns.object_num_formula).toBe(
-            " [Blacklisted] Hidden element\n+ Visible element (Under 5)"
+            "[Blacklisted] Hidden element\n+ Visible element (Under 5)"
         );
         expect(columns.object_den_formula).toContain("[Not in Use] Not in use PI");
         expect(raw.numerator).toBe("#{de2} + #{de1.coc1}");
