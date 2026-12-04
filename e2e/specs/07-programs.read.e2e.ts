@@ -62,7 +62,7 @@ test.describe("7. Programs", () => {
             await expect(programs.pageText).toContainText(
                 `${t("dos_NumberOfPrograms")}: ${all.length}`
             );
-            const labels = await programs.optionLabels();
+            const labels = await programs.selector.labels();
             expect(new Set(labels)).toEqual(new Set(all.map((p: any) => p.displayName)));
             expect(labels).toEqual(
                 [...labels].sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1))
@@ -179,9 +179,9 @@ test.describe("7. Programs", () => {
         }) => {
             const last = await getProgram(api, noRulesProgram.id);
             await programs.load();
-            await programs.selector.selectOption({ label: trackerProgram.name });
-            await programs.selector.selectOption({ label: eventProgram.name });
-            await programs.selector.selectOption({ label: noRulesProgram.name });
+            await programs.selector.pick(trackerProgram.name);
+            await programs.selector.pick(eventProgram.name);
+            await programs.selector.pick(noRulesProgram.name);
             await expect(programs.title).toHaveText(noRulesProgram.name);
             await programs.waitIdle();
             await expect(programs.stages).toHaveCount(last.programStages.length);
@@ -194,10 +194,10 @@ test.describe("7. Programs", () => {
             page,
         }) => {
             await programs.load();
-            await programs.selector.selectOption({ label: eventProgram.name });
+            await programs.selector.pick(eventProgram.name);
             await programs.tabLink("datasets").click();
             await expect(page).toHaveURL(/#\/datasets$/);
-            await expect(programs.selector.locator("option").nth(2)).toBeAttached();
+            expect((await programs.selector.labels()).length).toBeGreaterThanOrEqual(2);
             await programs.waitIdle();
         });
     });

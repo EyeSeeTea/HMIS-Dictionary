@@ -47,7 +47,7 @@ The same specs run against the AngularJS app first and the React app later. The 
 
 **DOM contract**
 
-- Selectors: `#drpBoxServices`, `#drpBoxUG`, `#drpBoxOUGS`, `#drpBoxLanguage`, native `<select>`
+- Selectors: `#drpBoxUG`, `#drpBoxOUGS`, `#drpBoxLanguage`, native `<select>`. The item selector of Dossiers, Programs, Data Sets and Indicators: `[data-test="item-selector"]`, with its combobox, list and options found by role
 - Search: `#searchTable`, `#accordion`, `#collapseOne`, `#collapseTwo`, `#collapseThree`, `#indicatorFormulaModal`, `#maxDepthInput`, `.highlighted`, `.tooltipcontainer`, `.tooltiptext`, and `input[name="searchTerm"]`
 - Editor and reader: `#editDescButton`, `#saveButton`, with `btn-warning` and `btn-success` for its state
 - Admin: `#divUG`, `#divOUGS`, `#divOUG`, `#divA`, with `alert-success` and `alert-danger` for their state, and the `#submit*` buttons
@@ -58,10 +58,11 @@ The same specs run against the AngularJS app first and the React app later. The 
 
 **Expected changes when moving to React**
 
-Three page object helpers are isolated because they wrap third-party widgets that React may replace. If so, only these helpers change:
+These page object helpers are isolated because they wrap third-party widgets that React may replace. If so, only these helpers change:
 
 - `SearchTable`: sorting, column filters and pagination (`ng-table` today)
 - `RichTextEditor`: reading and writing content, and the toolbar (TinyMCE today)
+- `ItemSelector`: opening the item selector, reading its items and picking one by typing its name (DHIS2's `SimpleSingleSelect`)
 - `AppFrame`: locating the app inside or outside the Global Shell iframe
 
 ## Test data

@@ -1,4 +1,4 @@
-import { deburr } from "$/utils/deburr";
+import { searchableText } from "$/utils/search-text";
 import { Struct } from "./generic/Struct";
 
 /** Also the translation keys of the Search columns. */
@@ -94,5 +94,5 @@ function getWords(text: string): string[] {
 
 /** Not case-sensitive, and "e" finds "é". */
 function includes(value: string, term: string): boolean {
-    return deburr(value).toLowerCase().includes(deburr(term).toLowerCase());
+    return searchableText(value).includes(searchableText(term));
 }

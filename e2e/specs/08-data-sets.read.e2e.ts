@@ -76,7 +76,7 @@ test.describe("8. Data Sets", () => {
             );
             await dataSets.load();
             await expect(dataSets.pageText).toContainText(`Number of Data Sets: ${all.length}`);
-            const labels = await dataSets.optionLabels();
+            const labels = await dataSets.selector.labels();
             // The browser trims the labels, and some names end with a space
             expect(new Set(labels)).toEqual(new Set(all.map((d: any) => d.displayName.trim())));
             expect(labels).toEqual(
@@ -91,7 +91,7 @@ test.describe("8. Data Sets", () => {
                 filter: `id:in:[${blacklistDS.join(",")}]`,
             });
             await dataSets.load();
-            const labels = await dataSets.optionLabels();
+            const labels = await dataSets.selector.labels();
             for (const { displayName } of blacklisted.slice(0, 20))
                 expect(labels).not.toContain(displayName);
         });
@@ -170,10 +170,8 @@ test.describe("8. Data Sets", () => {
         }) => {
             const last = await api.get(`dataSets/${small.id}`, { fields: dataSetFields });
             await dataSets.load();
-            await dataSets.selector.selectOption({
-                label: (await overrideDataSet(api)).displayName,
-            });
-            await dataSets.selector.selectOption({ label: small.name });
+            await dataSets.selector.pick((await overrideDataSet(api)).displayName);
+            await dataSets.selector.pick(small.name);
             await expect(dataSets.title).toHaveText(small.name);
             await dataSets.waitIdle();
             await expect(dataSets.sections).toHaveCount(last.sections.length);

@@ -8,7 +8,7 @@ import { CategoryCombo, DataSet, DataSetElement, DataSetSection } from "$/domain
 import { Future } from "$/domain/entities/generic/Future";
 import { LayoutSection, LayoutSettings } from "$/domain/entities/LayoutSettings";
 import { LayoutSettingsRepository } from "$/domain/repositories/LayoutSettingsRepository";
-import { getReactComponent } from "$/utils/tests";
+import { getReactComponent, selectItem } from "$/utils/tests";
 import { DataSetsPage } from "$/webapp/pages/datasets/DataSetsPage";
 
 describe("Data Sets", () => {
@@ -215,8 +215,7 @@ async function chooseDataSet(options: DataSetOptions) {
         }
     );
 
-    await screen.findByRole("option", { name: dataSet.name });
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: dataSet.id } });
+    await selectItem(dataSet.name);
     await screen.findByRole("heading", { level: 1, name: dataSet.name });
 }
 

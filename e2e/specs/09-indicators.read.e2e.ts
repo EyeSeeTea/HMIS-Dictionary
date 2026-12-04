@@ -33,10 +33,10 @@ test.describe("9. Indicators", () => {
         const visible = await visibleIndicators(api);
         await indicators.load();
         await expect(indicators.pageText).toContainText(`Number of Indicators: ${visible.length}`);
-        const labels = await indicators.optionLabels();
+        const labels = await indicators.selector.labels();
         expect(labels).toHaveLength(visible.length);
         // Names may start with spaces, which count for the order but are not displayed.
-        const raw = await indicators.options.allTextContents();
+        const raw = await indicators.selector.read(options => options.allTextContents());
         expect(raw).toEqual(
             [...raw].sort((a, b) =>
                 a.toLowerCase() < b.toLowerCase() ? -1 : a.toLowerCase() > b.toLowerCase() ? 1 : 0
@@ -56,13 +56,13 @@ test.describe("9. Indicators", () => {
         // The options are compared by name, so it has to be unique
         expect(all.filter(i => i.name === blacklisted.name)).toHaveLength(1);
         await indicators.load();
-        expect(await indicators.optionLabels()).not.toContain(blacklisted.name);
+        expect(await indicators.selector.labels()).not.toContain(blacklisted.name);
         await mockKeys(page, {
             blacklist_indicatorGroups: [],
             notInUse_indicatorGroups: [blacklistIG[0]!],
         });
         await indicators.load();
-        expect(await indicators.optionLabels()).toContain(blacklisted.name);
+        expect(await indicators.selector.labels()).toContain(blacklisted.name);
     });
 
     test("Nothing is displayed before selecting an indicator", async ({ indicators }) => {
@@ -269,9 +269,7 @@ test.describe("9. Indicators", () => {
             .click();
         await expect(page).toHaveURL(/#\/datasets$/);
         const dataSets = new DataSetsPage(page);
-        await expect(
-            dataSets.selector.locator("option", { hasText: dataSetName }).first()
-        ).toBeAttached();
+        expect(await dataSets.selector.labels()).toContain(dataSetName.trim());
     });
 
     test("Clicking a program opens Programs with that program available in the selector", async ({
@@ -292,7 +290,7 @@ test.describe("9. Indicators", () => {
             .click();
         await expect(page).toHaveURL(/#\/dossierPrograms$/);
         const programs = new ProgramsPage(page);
-        await expect(programs.selector.locator("option", { hasText: name }).first()).toBeAttached();
+        expect(await programs.selector.labels()).toContain(name.trim());
     });
 
     test("Switching indicator replaces all content, with nothing left over", async ({
@@ -333,8 +331,8 @@ test.describe("9. Indicators", () => {
         const secondName = (await api.get(`dataElements/${secondDe}`, { fields: "name" })).name;
         const secondLabel = await byName(api, second.id);
         await indicators.load();
-        await indicators.selector.selectOption({ label: await byName(api, first.id) });
-        await indicators.selector.selectOption({ label: secondLabel });
+        await indicators.selector.pick(await byName(api, first.id));
+        await indicators.selector.pick(secondLabel);
         await expect(indicators.title).toHaveText(secondLabel);
         await indicators.waitIdle();
         await expect(tableAfter(indicators.numeratorHeading)).toContainText(secondName);

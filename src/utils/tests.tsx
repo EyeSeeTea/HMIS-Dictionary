@@ -1,5 +1,5 @@
 import { ReactNode } from "react";
-import { render, RenderResult } from "@testing-library/react";
+import { fireEvent, render, RenderResult, screen } from "@testing-library/react";
 import { SnackbarProvider } from "@eyeseetea/d2-ui-components";
 import { getTestCompositionRoot } from "$/tests/getTestCompositionRoot";
 import { createUser } from "$/domain/entities/__tests__/userFixtures";
@@ -28,4 +28,10 @@ export function getReactComponent(
             <SnackbarProvider>{children}</SnackbarProvider>
         </AppContext.Provider>
     );
+}
+
+/** Chooses an item in the page's item selector, once it is in the list. */
+export async function selectItem(name: string): Promise<void> {
+    fireEvent.click(screen.getByRole("combobox"));
+    fireEvent.click(await screen.findByRole("option", { name }));
 }

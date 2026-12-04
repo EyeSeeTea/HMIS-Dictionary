@@ -18,7 +18,7 @@ test.describe("HIS: hide programs from the selector", () => {
             await readKeyEventually(api, key, [eventProgram.id]);
 
             await programs.load();
-            await expect.poll(() => programs.optionLabels()).not.toContain(eventProgram.name);
+            await expect.poll(() => programs.selector.labels()).not.toContain(eventProgram.name);
         } finally {
             await api.setKey(key, saved);
         }
