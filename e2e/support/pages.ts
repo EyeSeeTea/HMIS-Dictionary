@@ -1,5 +1,6 @@
 import { expect, FrameLocator, Locator, Page } from "@playwright/test";
 import * as fs from "fs";
+import * as os from "os";
 import * as path from "path";
 import { Api } from "./api";
 import { escapeRegex } from "./data";
@@ -45,6 +46,18 @@ export function tableAfter(heading: Locator): Locator {
 
 export async function headersOf(table: Locator): Promise<string[]> {
     return (await table.locator("thead th").allInnerTexts()).map(text => text.trim());
+}
+
+/** The element shows the whole text of the HTML, ignoring tags and whitespace. */
+export async function expectHtmlText(element: Locator, html: string) {
+    const squash = (text: string | null) => (text ?? "").replace(/\s/g, "");
+    const expected = await element
+        .page()
+        .evaluate(
+            source => new DOMParser().parseFromString(source, "text/html").body.textContent,
+            html
+        );
+    await expect.poll(async () => squash(await element.textContent())).toContain(squash(expected));
 }
 
 export function rowsOf(table: Locator): Locator {
@@ -120,7 +133,7 @@ export class App {
     async download(trigger: () => Promise<unknown>, file?: string) {
         const [download] = await Promise.all([this.page.waitForEvent("download"), trigger()]);
         const target = path.join(
-            fs.mkdtempSync(path.join(require("os").tmpdir(), "hmis-e2e-")),
+            fs.mkdtempSync(path.join(os.tmpdir(), "hmis-e2e-")),
             file ?? download.suggestedFilename()
         );
         await download.saveAs(target);

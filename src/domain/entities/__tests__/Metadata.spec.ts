@@ -166,13 +166,16 @@ describe("PeriodBoundary", () => {
 
 describe("IndicatorVisualization", () => {
     it("indicators use their formula ids and their own", () => {
-        const indicator = createIndicator({
-            id: "i1",
-            name: "Ind",
-            numerator: formula("#{a}"),
-            denominator: formula("I{b}"),
-        });
-        const visualization = IndicatorVisualization.build(indicator, "allUsers");
+        const visualization = IndicatorVisualization.build(
+            {
+                kind: "indicator",
+                id: "i1",
+                name: "Ind",
+                numerator: formula("#{a}"),
+                denominator: formula("I{b}"),
+            },
+            "allUsers"
+        );
 
         expect(visualization.name).toBe("Ind - i1");
         expect(visualization.itemIds).toEqual(["a", "b", "i1"]);
@@ -180,9 +183,9 @@ describe("IndicatorVisualization", () => {
     });
 
     it("program indicators only use their own id", () => {
-        const programIndicator = createProgramIndicator({ id: "pi1" });
+        const source = { kind: "programIndicator", id: "pi1", name: "Program indicator" } as const;
 
-        expect(IndicatorVisualization.build(programIndicator, undefined).itemIds).toEqual(["pi1"]);
+        expect(IndicatorVisualization.build(source, undefined).itemIds).toEqual(["pi1"]);
     });
 });
 

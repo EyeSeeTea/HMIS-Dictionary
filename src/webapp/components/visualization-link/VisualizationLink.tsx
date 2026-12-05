@@ -1,13 +1,13 @@
 import React from "react";
 import { Button } from "@dhis2/ui";
 import { IconLaunch16 } from "@dhis2/ui-icons";
-import { Indicator } from "$/domain/entities/Indicator";
-import { ProgramIndicator } from "$/domain/entities/ProgramIndicator";
+import { useSnackbar } from "@eyeseetea/d2-ui-components";
+import { IndicatorVisualizationSource } from "$/domain/entities/IndicatorVisualization";
 import i18n from "$/utils/i18n";
 import { useAppContext } from "$/webapp/contexts/app-context";
 
 export type VisualizationLinkProps = {
-    source: Indicator | ProgramIndicator;
+    source: IndicatorVisualizationSource;
     /** A button (Search) or a link (the tables of Programs). */
     variant?: "button" | "link";
 };
@@ -16,6 +16,7 @@ export type VisualizationLinkProps = {
 export const VisualizationLink: React.FC<VisualizationLinkProps> = React.memo(
     ({ source, variant = "button" }) => {
         const { compositionRoot, baseUrl, settings } = useAppContext();
+        const snackbar = useSnackbar();
         const [saving, setSaving] = React.useState(false);
 
         const open = () => {
@@ -29,6 +30,12 @@ export const VisualizationLink: React.FC<VisualizationLinkProps> = React.memo(
                 error => {
                     setSaving(false);
                     console.error(error);
+                    snackbar.error(
+                        i18n.t("The table could not be opened: {{message}}", {
+                            message: error.message,
+                            nsSeparator: false,
+                        })
+                    );
                 }
             );
         };

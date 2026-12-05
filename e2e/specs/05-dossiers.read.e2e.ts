@@ -1,9 +1,11 @@
 import { expect, fixtures, test } from "../support/fixtures";
+import { descriptionLocales } from "../support/discover";
 import { hasServiceCode, serviceCode, serviceContents, services } from "../support/data";
 import { t } from "../support/i18n";
-import { DossiersPage, headersOf, rowsOf, tableAfter } from "../support/pages";
+import { DossiersPage, expectHtmlText, headersOf, rowsOf, tableAfter } from "../support/pages";
 
 const svc = fixtures.service;
+const translatedSvc = fixtures.translatedService;
 
 async function serviceWithContents(api: any, min = { dataSets: 1, groups: 1 }) {
     for (const s of await services(api, fixtures.groupSet)) {
@@ -480,18 +482,18 @@ test.describe("6. Dossiers - editor", () => {
     ]) {
         test(title, async ({ dossiers, api }) => {
             await loadDossiers(dossiers);
-            await dossiers.select(svc.name);
+            await dossiers.select(translatedSvc.name);
             await dossiers.openEditor();
-            for (const locale of ["es", "fr", "pt", "en"]) {
-                const { translations } = await api.get(`organisationUnitGroups/${svc.id}`, {
-                    fields: "translations",
-                });
+            for (const locale of descriptionLocales) {
+                const { translations } = await api.get(
+                    `organisationUnitGroups/${translatedSvc.id}`,
+                    { fields: "translations" }
+                );
                 const value = translations.find(
                     (x: any) => x.locale === locale && x.property === "DESCRIPTION"
                 ).value;
                 await dossiers.languageSelector.selectOption({ label: locale.toUpperCase() });
-                const word = descriptionStart(value);
-                await expect(dossiers.editor.body).toContainText(word);
+                await expectHtmlText(dossiers.editor.body, value);
                 await expect(dossiers.saveButton).not.toHaveClass(/disabled/);
             }
         });

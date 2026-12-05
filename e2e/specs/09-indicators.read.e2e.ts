@@ -53,8 +53,8 @@ test.describe("9. Indicators", () => {
         const all = await allIndicators(api);
         const blacklisted = all.find(i => i.indicatorGroups.some(g => blacklistIG.includes(g.id)))!;
         test.skip(!blacklisted, "No indicator in a blacklisted group");
-        const unique = all.filter(i => all.filter(o => o.name === blacklisted.name).length === 1);
-        expect(unique.length).toBeGreaterThan(0);
+        // The options are compared by name, so it has to be unique
+        expect(all.filter(i => i.name === blacklisted.name)).toHaveLength(1);
         await indicators.load();
         expect(await indicators.optionLabels()).not.toContain(blacklisted.name);
         await mockKeys(page, {

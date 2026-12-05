@@ -1,49 +1,50 @@
-import { describe, expect, it, vi } from "vitest";
+import { anything, fnmock, instance, verify, when } from "@johanblumenberg/ts-mockito";
+import { describe, it } from "vitest";
 import { apiToFuture } from "$/data/api-futures";
 import { CancelableResponse } from "$/types/d2-api";
 
 describe("apiToFuture", () => {
     it("returns the data of the response", async () => {
-        const request = createRequest();
+        const request = givenRequest();
         const future = apiToFuture(request.response);
-        const onSuccess = vi.fn();
+        const onSuccess = fnmock<(value: string) => void>();
 
-        future.run(onSuccess, vi.fn());
+        future.run(instance(onSuccess), () => {});
         request.resolve("some-data");
         await flushPromises();
 
-        expect(onSuccess).toHaveBeenCalledWith("some-data");
+        verify(onSuccess("some-data")).called();
     });
 
     it("reports the error of a failed request", async () => {
-        const request = createRequest();
+        const request = givenRequest();
         const error = new Error("Some request error");
-        const onError = vi.fn();
+        const onError = fnmock<(error: Error) => void>();
 
-        apiToFuture(request.response).run(vi.fn(), onError);
+        apiToFuture(request.response).run(() => {}, instance(onError));
         request.fail(error);
         await flushPromises();
 
-        expect(onError).toHaveBeenCalledWith(error);
+        verify(onError(error)).called();
     });
 
     /* The fetch backend aborts the request and wraps the AbortError in an HttpError, so the
        rejection is not recognizable as a cancellation by its type or its name. */
     it("reports no error when the request is cancelled", async () => {
         const abortError = new Error("AbortError: signal is aborted without reason");
-        const request = createRequest({ onCancel: reject => reject(abortError) });
-        const onError = vi.fn();
+        const request = givenRequest({ onCancel: reject => reject(abortError) });
+        const onError = fnmock<(error: Error) => void>();
 
-        const cancel = apiToFuture(request.response).run(vi.fn(), onError);
+        const cancel = apiToFuture(request.response).run(() => {}, instance(onError));
         cancel?.();
         await flushPromises();
 
-        expect(request.cancel).toHaveBeenCalledTimes(1);
-        expect(onError).not.toHaveBeenCalled();
+        verify(request.cancel()).once();
+        verify(onError(anything())).never();
     });
 });
 
-function createRequest(options: { onCancel?: (reject: (error: Error) => void) => void } = {}) {
+function givenRequest(options: { onCancel?: (reject: (error: Error) => void) => void } = {}) {
     let resolveResponse: (data: string) => void = () => {};
     let rejectResponse: (error: Error) => void = () => {};
 
@@ -54,8 +55,12 @@ function createRequest(options: { onCancel?: (reject: (error: Error) => void) =>
         }
     );
 
-    const cancel = vi.fn(() => options.onCancel?.(rejectResponse));
-    const response = CancelableResponse.build({ response: () => promise, cancel: cancel });
+    const cancel = fnmock<() => void>();
+    when(cancel()).thenCall(() => options.onCancel?.(rejectResponse));
+    const response = CancelableResponse.build({
+        response: () => promise,
+        cancel: instance(cancel),
+    });
 
     return {
         response: response,

@@ -18,8 +18,6 @@ async function skipWithoutShell(page: Page) {
     test.skip(!response.ok(), "This DHIS2 version has no Global Shell");
 }
 
-const missingKeys = (keys: string[]) => Object.fromEntries(keys.map(key => [key, undefined]));
-
 test.describe("1. App shell and navigation", () => {
     test.describe("Loading and session", () => {
         test("The app loads inside the Global Shell, at its app path @smoke", async ({ page }) => {
@@ -85,9 +83,10 @@ test.describe("1. App shell and navigation", () => {
         test("Deep links work: `#/search`, `#/dossiers`, `#/dossiers/editor`, `#/dossierPrograms`, `#/datasets`, `#/dossierIndicators`, `#/admin`", async ({
             app,
             page,
+            search,
         }) => {
             await app.open("search");
-            await expect(page.locator("#searchTable")).toBeVisible();
+            await search.table.waitLoaded();
             for (const [route, heading] of [
                 ["dossiers", moduleHeading.dossiers],
                 ["dossiers/editor", moduleHeading.dossiers],
@@ -108,6 +107,7 @@ test.describe("1. App shell and navigation", () => {
         test("Clicking each side tab shows its module, updates the URL and marks the tab as active", async ({
             app,
             page,
+            search,
         }) => {
             await app.open("search");
             for (const id of [
@@ -126,7 +126,7 @@ test.describe("1. App shell and navigation", () => {
             }
             await app.tabLink(tabIds.search).click();
             await expect(page).toHaveURL(/#\/search$/);
-            await expect(page.locator("#searchTable")).toBeVisible();
+            await search.table.waitLoaded();
             await expect(app.tab(tabIds.search)).toHaveClass(/active/);
         });
 

@@ -1,10 +1,10 @@
 import { AppSettings } from "$/domain/entities/AppSettings";
-import { HealthService } from "$/domain/entities/HealthService";
 import { DossierConfigStatus } from "$/domain/entities/DossierConfigStatus";
 import { Future, FutureData } from "$/domain/entities/generic/Future";
 import { AppSettingsRepository } from "$/domain/repositories/AppSettingsRepository";
 import { AttributeRepository } from "$/domain/repositories/AttributeRepository";
 import { HealthServiceRepository } from "$/domain/repositories/HealthServiceRepository";
+import { getConfiguredHealthServices } from "./getConfiguredHealthServices";
 
 export type DossierConfigStatusResult = { status: DossierConfigStatus; changed: boolean };
 
@@ -16,13 +16,9 @@ export class RefreshDossierConfigStatusUseCase {
     ) {}
 
     execute(settings: AppSettings): FutureData<DossierConfigStatusResult> {
-        const groupSet = settings.healthServiceGroupSet;
-
         return Future.joinObj({
             attributes: this.attributeRepository.getAll(),
-            healthServices: groupSet
-                ? this.healthServiceRepository.getHealthServices(groupSet.id)
-                : Future.success<Error, HealthService[]>([]),
+            healthServices: getConfiguredHealthServices(settings, this.healthServiceRepository),
         }).flatMap(({ attributes, healthServices }) => {
             const status = DossierConfigStatus.build(settings, healthServices, attributes);
             const isComplete = status.isComplete();

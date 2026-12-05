@@ -17,6 +17,8 @@ export default tseslint.config(
             "build/**",
             "node_modules/**",
             "coverage/**",
+            "e2e/playwright-report/**",
+            "e2e/test-results/**",
             "eslint.config.*",
             "src/locales/**",
             "src/**/snapshots/*.ts",
@@ -122,6 +124,19 @@ export default tseslint.config(
             "testing-library/prefer-screen-queries": "off",
             "testing-library/no-debugging-utils": "off",
             "testing-library/no-dom-import": "off",
+        },
+    },
+
+    // The e2e suite has its own TypeScript project
+    {
+        files: ["e2e/**/*.ts"],
+        languageOptions: { parserOptions: { project: "./e2e/tsconfig.json" } },
+        rules: {
+            // The specs use `!` on data they have just looked up (about 160 places)
+            "@typescript-eslint/no-non-null-assertion": "off",
+            // Playwright fixtures require `async ({}, use)`, and `use` is not a React hook
+            "no-empty-pattern": "off",
+            "react-hooks/rules-of-hooks": "off",
         },
     },
 

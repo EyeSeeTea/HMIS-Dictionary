@@ -1,10 +1,10 @@
-import { DescribeExpressionsUseCase } from "$/domain/usecases/DescribeExpressionsUseCase";
+import { ExpressionDescriber } from "$/domain/services/ExpressionDescriber";
 import { FutureData } from "$/domain/entities/generic/Future";
 import { Indicator } from "$/domain/entities/Indicator";
 import { Progress } from "$/domain/entities/Shared";
 
 export class DescribeIndicatorsUseCase {
-    constructor(private describeExpressions: DescribeExpressionsUseCase) {}
+    constructor(private expressionDescriber: ExpressionDescriber) {}
 
     execute(
         indicators: Indicator[],
@@ -15,8 +15,8 @@ export class DescribeIndicatorsUseCase {
             indicator.denominator.expression,
         ]);
 
-        return this.describeExpressions
-            .execute("indicator", expressions, onProgress)
+        return this.expressionDescriber
+            .describe("indicator", expressions, onProgress)
             .map(texts =>
                 indicators.map(indicator =>
                     indicator.withTexts(

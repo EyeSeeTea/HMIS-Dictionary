@@ -15,6 +15,13 @@ How each pin is set, and when to drop it, is in `RESOLUTIONS.md`.
 
 Newest first. Each entry says what was decided, why, and who decided.
 
+### 2026-11-30: `picomatch` alerts dismissed
+
+- **Finding:** GHSA-fc5q-39xc-vjpf, high, in `picomatch@4.0.4` and `picomatch@4.0.7`. GitHub withdrew the advisory on 2026-11-18 as not a security issue, but the gate still counted it.
+- **Options:** dismiss the two alerts, rescan the base branch so they stop counting as new, or remove what brings `picomatch` in. No release above 4.0.7 exists, and `vite` and `vitest` depend on it.
+- **Decision:** dismiss alerts #68 and #69 as "won't fix". Only development dependencies reach it (`RESOLUTIONS.md`).
+- **Decided by:** xurxodev, in PR #71.
+
 ### 2026-11-09: `sprintf-js` removed with the i18n generator
 
 - **Finding:** GHSA-hp3w-g68c-fv3c, moderate, in `sprintf-js@1.0.3`, with no fixed release. Dependency-Track reported it in CI after the entry below; OSV did not, because its record does not match version 1.0.3. Check with Dependency-Track, not only OSV.

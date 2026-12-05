@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: i18next-conv\n"
-"POT-Creation-Date: 2026-11-12T08:12:14.126Z\n"
+"POT-Creation-Date: 2026-12-01T05:43:46.247Z\n"
 "PO-Revision-Date: 2026-08-18T08:31:01.792Z\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
@@ -301,6 +301,9 @@ msgstr "Página siguiente"
 
 msgid "Total: {{total}}"
 msgstr "Total: {{total}}"
+
+msgid "The table could not be opened: {{message}}"
+msgstr "No se pudo abrir la tabla: {{message}}"
 
 msgid "View Table"
 msgstr "Ver tabla"
@@ -702,11 +705,14 @@ msgstr ""
 "Define el nombre corto del elemento de datos, utilizado en pantallas "
 "compactas y análisis."
 
-msgid "Save"
-msgstr "Guardar"
+msgid "The description could not be loaded"
+msgstr "No se pudo cargar la descripción"
 
 msgid "Back to reader"
 msgstr "Volver al lector"
+
+msgid "Save"
+msgstr "Guardar"
 
 msgid "Edit"
 msgstr "Editar"

@@ -44,6 +44,14 @@ export class Api {
         return res.json();
     }
 
+    /** Undefined when DHIS2 answers 404. Any other error throws. */
+    async getOptional<T = any>(path: string, params: Params = {}): Promise<T | undefined> {
+        const res = await this.context.get(this.url(path, params));
+        if (res.status() === 404) return undefined;
+        await this.check(res, `GET ${path}`);
+        return res.json();
+    }
+
     /** Fetches a whole collection, for example api.list("indicators", { fields: "id,name" }). */
     async list<T = any>(resource: string, params: Params = {}): Promise<T[]> {
         const data = await this.get(resource, { paging: false, ...params });
@@ -94,11 +102,8 @@ export class Api {
 
     // DataStore
 
-    async getKey<T = any>(key: string): Promise<T | undefined> {
-        const res = await this.context.get(this.url(`${NS}/${key}`));
-        if (res.status() === 404) return undefined;
-        await this.check(res, `GET key ${key}`);
-        return res.json();
+    getKey<T = any>(key: string): Promise<T | undefined> {
+        return this.getOptional<T>(`${NS}/${key}`);
     }
 
     /** Sets a key to a value, or removes it when the value is undefined. */

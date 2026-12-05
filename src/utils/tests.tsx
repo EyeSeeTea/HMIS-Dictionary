@@ -1,7 +1,7 @@
 import { ReactNode } from "react";
 import { render, RenderResult } from "@testing-library/react";
 import { SnackbarProvider } from "@eyeseetea/d2-ui-components";
-import { getTestCompositionRoot } from "$/CompositionRoot";
+import { getTestCompositionRoot } from "$/tests/getTestCompositionRoot";
 import { createUser } from "$/domain/entities/__tests__/userFixtures";
 import { createSettings } from "$/domain/entities/__tests__/fixtures";
 import { AppContext, AppContextState } from "$/webapp/contexts/app-context";

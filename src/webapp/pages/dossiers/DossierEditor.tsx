@@ -81,7 +81,7 @@ export const DossierEditor: React.FC<{ service: HealthService }> = React.memo(({
             <div id="dossierDescription" className={css.text}>
                 {isLoading && <CircularLoader small />}
                 {text?.type === "error" && (
-                    <NoticeBox error title={i18n.t("Save")}>
+                    <NoticeBox error title={i18n.t("The description could not be loaded")}>
                         {text.error.message}
                     </NoticeBox>
                 )}

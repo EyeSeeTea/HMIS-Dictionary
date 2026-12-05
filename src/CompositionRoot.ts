@@ -19,7 +19,6 @@ import { FormulaD2Repository } from "./data/repositories/FormulaD2Repository";
 import { ProgramD2Repository } from "./data/repositories/ProgramD2Repository";
 import { VisualizationD2Repository } from "./data/repositories/VisualizationD2Repository";
 import { OrgUnitD2Repository } from "./data/repositories/OrgUnitD2Repository";
-import { getTestRepositories } from "./data/repositories/testRepositories";
 import { UserRepository } from "./domain/repositories/UserRepository";
 import { UserGroupRepository } from "./domain/repositories/UserGroupRepository";
 import { MetadataListRepository } from "./domain/repositories/MetadataListRepository";
@@ -40,6 +39,7 @@ import { ProgramRepository } from "./domain/repositories/ProgramRepository";
 import { VisualizationRepository } from "./domain/repositories/VisualizationRepository";
 import { OrgUnitRepository } from "./domain/repositories/OrgUnitRepository";
 import { CheckSessionUseCase } from "./domain/usecases/CheckSessionUseCase";
+import { ExpressionDescriber } from "./domain/services/ExpressionDescriber";
 import { DescribeExpressionsUseCase } from "./domain/usecases/DescribeExpressionsUseCase";
 import { DescribeIndicatorsUseCase } from "./domain/usecases/DescribeIndicatorsUseCase";
 import { DescribeProgramIndicatorsUseCase } from "./domain/usecases/DescribeProgramIndicatorsUseCase";
@@ -97,8 +97,8 @@ export type Repositories = {
     orgUnitRepository: OrgUnitRepository;
 };
 
-function getCompositionRoot(repositories: Repositories) {
-    const describeExpressions = new DescribeExpressionsUseCase(repositories.expressionRepository);
+export function getCompositionRoot(repositories: Repositories) {
+    const expressionDescriber = new ExpressionDescriber(repositories.expressionRepository);
 
     return {
         users: {
@@ -183,9 +183,9 @@ function getCompositionRoot(repositories: Repositories) {
             ),
         },
         expressions: {
-            describe: describeExpressions,
-            describeIndicators: new DescribeIndicatorsUseCase(describeExpressions),
-            describeProgramIndicators: new DescribeProgramIndicatorsUseCase(describeExpressions),
+            describe: new DescribeExpressionsUseCase(expressionDescriber),
+            describeIndicators: new DescribeIndicatorsUseCase(expressionDescriber),
+            describeProgramIndicators: new DescribeProgramIndicatorsUseCase(expressionDescriber),
         },
     };
 }
@@ -215,8 +215,4 @@ export function getWebappCompositionRoot(api: D2Api) {
         visualizationRepository: new VisualizationD2Repository(api),
         orgUnitRepository: new OrgUnitD2Repository(api),
     });
-}
-
-export function getTestCompositionRoot(repositories: Partial<Repositories> = {}) {
-    return getCompositionRoot({ ...getTestRepositories(), ...repositories });
 }

@@ -5,8 +5,8 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1)\n"
-"POT-Creation-Date: 2026-11-12T08:12:14.126Z\n"
-"PO-Revision-Date: 2026-11-12T08:12:14.126Z\n"
+"POT-Creation-Date: 2026-12-01T05:43:46.247Z\n"
+"PO-Revision-Date: 2026-12-01T05:43:46.247Z\n"
 
 msgid "No data"
 msgstr ""
@@ -300,6 +300,9 @@ msgid "Next page"
 msgstr ""
 
 msgid "Total: {{total}}"
+msgstr ""
+
+msgid "The table could not be opened: {{message}}"
 msgstr ""
 
 msgid "View Table"
@@ -617,10 +620,13 @@ msgid ""
 "analytics."
 msgstr ""
 
-msgid "Save"
+msgid "The description could not be loaded"
 msgstr ""
 
 msgid "Back to reader"
+msgstr ""
+
+msgid "Save"
 msgstr ""
 
 msgid "Edit"

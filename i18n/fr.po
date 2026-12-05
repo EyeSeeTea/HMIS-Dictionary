@@ -5,7 +5,7 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1)\n"
-"POT-Creation-Date: 2026-11-12T08:12:14.126Z\n"
+"POT-Creation-Date: 2026-12-01T05:43:46.247Z\n"
 "PO-Revision-Date: 2026-11-05T19:43:47.436Z\n"
 "Language: fr\n"
 
@@ -302,6 +302,9 @@ msgstr "Page suivante"
 
 msgid "Total: {{total}}"
 msgstr "Total : {{total}}"
+
+msgid "The table could not be opened: {{message}}"
+msgstr "Le tableau n'a pas pu être ouvert : {{message}}"
 
 msgid "View Table"
 msgstr "Voir le tableau"
@@ -702,11 +705,14 @@ msgstr ""
 "Définit le nom court de l'élément de données, utilisé dans les affichages "
 "compacts et les analyses."
 
-msgid "Save"
-msgstr "Enregistrer"
+msgid "The description could not be loaded"
+msgstr "La description n'a pas pu être chargée"
 
 msgid "Back to reader"
 msgstr "Retour à la lecture"
+
+msgid "Save"
+msgstr "Enregistrer"
 
 msgid "Edit"
 msgstr "Modifier"

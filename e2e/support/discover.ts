@@ -4,6 +4,9 @@ import { hasServiceCode, serviceCode } from "./data";
 
 export type Found = { id: string; name: string };
 
+/** The locales whose service description the editor tests read. */
+export const descriptionLocales = ["es", "fr", "pt", "en"];
+
 /**
  * The objects the tests use, found on the instance by what each scenario needs, so the same suite
  * runs on any instance (MSF, OCA, the seed). A missing one skips the tests that use it.
@@ -13,6 +16,8 @@ export type DiscoveredFixtures = {
     groupSet?: string;
     /** A health service with data sets and indicator groups. */
     service?: Found;
+    /** Like service, with a description in every one of the description locales. */
+    translatedService?: Found;
     dataSets: {
         /** Sections, all of them with data elements, and the fewest elements. */
         small?: Found;
@@ -101,23 +106,15 @@ function countBy(items: { program?: { id: string } }[]): Map<string, number> {
     return counts;
 }
 
-async function getKey<T>(api: Api, key: string): Promise<T | undefined> {
-    return api.getKey<T>(key).catch(() => undefined);
-}
-
-async function listOrEmpty<T>(api: Api, resource: string, params: Record<string, string>) {
-    return api.list<T>(resource, params).catch(() => [] as T[]);
-}
-
 export async function discoverFixtures(api: Api): Promise<DiscoveredFixtures> {
-    const blacklistPrograms = (await getKey<string[]>(api, "blacklist_programs")) ?? [];
-    const blacklistDataSets = (await getKey<string[]>(api, "blacklist_dataSets")) ?? [];
-    const groupSet = (await getKey<{ value?: string }>(api, "setup_organisationUnitGroupSet"))
+    const blacklistPrograms = (await api.getKey<string[]>("blacklist_programs")) ?? [];
+    const blacklistDataSets = (await api.getKey<string[]>("blacklist_dataSets")) ?? [];
+    const groupSet = (await api.getKey<{ value?: string }>("setup_organisationUnitGroupSet"))
         ?.value;
 
     return {
         groupSet,
-        service: groupSet ? await discoverService(api, groupSet) : undefined,
+        ...(groupSet ? await discoverServices(api, groupSet) : {}),
         dataSets: await discoverDataSets(api, blacklistDataSets),
         programs: await discoverPrograms(api, blacklistPrograms),
         nestedIndicator: await discoverNestedIndicator(api),
@@ -131,19 +128,17 @@ export async function discoverFixtures(api: Api): Promise<DiscoveredFixtures> {
     };
 }
 
-async function discoverService(api: Api, groupSet: string): Promise<Found | undefined> {
-    const set = await api
-        .get(`organisationUnitGroupSets/${groupSet}`, {
-            fields: "organisationUnitGroups[id,code,displayName]",
-        })
-        .catch(() => undefined);
+async function discoverServices(api: Api, groupSet: string) {
+    const set = await api.getOptional(`organisationUnitGroupSets/${groupSet}`, {
+        fields: "organisationUnitGroups[id,code,displayName,translations]",
+    });
     const dataSets = await api.list<any>("dataSets", { fields: "attributeValues[value]" });
     const groups = await api.list<any>("indicatorGroups", { fields: "attributeValues[value]" });
     const services = [...(set?.organisationUnitGroups ?? [])]
         .filter((group: any) => group.code)
         .sort((a: any, b: any) => a.displayName.localeCompare(b.displayName));
 
-    const service = services.find((group: any) => {
+    const withContents = services.filter((group: any) => {
         const code = serviceCode(group.code);
         return (
             code &&
@@ -151,7 +146,19 @@ async function discoverService(api: Api, groupSet: string): Promise<Found | unde
             groups.some(g => hasServiceCode(g.attributeValues, code))
         );
     });
-    return service ? { id: service.id, name: service.displayName } : undefined;
+    const toFound = (group: any): Found | undefined =>
+        group && { id: group.id, name: group.displayName };
+
+    return {
+        service: toFound(withContents[0]),
+        translatedService: toFound(withContents.find(hasEveryDescription)),
+    };
+}
+
+function hasEveryDescription(group: { translations: { locale: string; property: string }[] }) {
+    return descriptionLocales.every(locale =>
+        group.translations.some(t => t.locale === locale && t.property === "DESCRIPTION")
+    );
 }
 
 async function discoverDataSets(api: Api, blacklist: string[]) {
@@ -196,8 +203,8 @@ async function discoverPrograms(api: Api, blacklist: string[]) {
         await api.list<any>("programRuleVariables", { fields: "program[id]" })
     );
     const eventResources = countBy([
-        ...(await listOrEmpty<any>(api, "eventCharts", { fields: "program[id]" })),
-        ...(await listOrEmpty<any>(api, "eventReports", { fields: "program[id]" })),
+        ...(await api.list<any>("eventCharts", { fields: "program[id]" })),
+        ...(await api.list<any>("eventReports", { fields: "program[id]" })),
     ]);
     const indicators = await api.list<any>("indicators", { fields: "numerator,denominator" });
 
@@ -332,19 +339,17 @@ async function discoverAttribute(
     key: keyof typeof defaultMetadataIds,
     applies: (attribute: Record<string, unknown>) => boolean
 ): Promise<string | undefined> {
-    const saved = await getKey<{ value?: string }>(api, `metadata_${key}`);
+    const saved = await api.getKey<{ value?: string }>(`metadata_${key}`);
     const id = saved?.value || defaultMetadataIds[key];
-    const attribute = await api
-        .get(`attributes/${id}`, {
-            fields: "id,programAttribute,dataSetAttribute,indicatorGroupAttribute",
-        })
-        .catch(() => undefined);
+    const attribute = await api.getOptional(`attributes/${id}`, {
+        fields: "id,programAttribute,dataSetAttribute,indicatorGroupAttribute",
+    });
     return attribute && applies(attribute) ? id : undefined;
 }
 
 async function discoverAllUsersGroup(api: Api): Promise<string | undefined> {
-    const saved = await getKey<{ value?: string }>(api, "metadata_allUsersGroup");
+    const saved = await api.getKey<{ value?: string }>("metadata_allUsersGroup");
     const id = saved?.value || defaultMetadataIds.allUsersGroup;
-    const group = await api.get(`userGroups/${id}`, { fields: "id" }).catch(() => undefined);
+    const group = await api.getOptional(`userGroups/${id}`, { fields: "id" });
     return group ? id : undefined;
 }

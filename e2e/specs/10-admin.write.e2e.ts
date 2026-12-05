@@ -1,4 +1,5 @@
 import { Page } from "@playwright/test";
+import { defaultMetadataIds } from "../../src/domain/entities/MetadataIds";
 import { expect, fixtures, skipWithoutHealthServiceAttribute, test } from "../support/fixtures";
 import { Api } from "../support/api";
 import { AdminPage, App, readKeyEventually, SearchPage } from "../support/pages";
@@ -45,14 +46,61 @@ type IdsField = {
     effect?: Effect;
 };
 
+async function userGroupIds(api: Api) {
+    const groups = await api.list<{ id: string }>("userGroups", { fields: "id" });
+    return groups.map(group => group.id);
+}
+
+type AttributeFlag =
+    | "dataElementAttribute"
+    | "dataSetAttribute"
+    | "indicatorGroupAttribute"
+    | "programAttribute";
+
+/** The ids of the attributes with any of the flags. */
+function attributeIds(...flags: AttributeFlag[]) {
+    return async (api: Api) => {
+        const attributes = await api.list<{ id: string } & Record<AttributeFlag, boolean>>(
+            "attributes",
+            { fields: ["id", ...flags].join(",") }
+        );
+        return attributes.filter(a => flags.some(flag => a[flag])).map(a => a.id);
+    };
+}
+
 /** The selects of the metadata the app relies on: `metadata_<key>` keys. */
 const metadataSelects = [
-    { key: "healthServiceAttribute", select: "drpBoxA", submit: "submitA" },
-    { key: "advancedUserGroup", select: "drpBoxAdvancedUG", submit: "submitAdvancedUG" },
-    { key: "allUsersGroup", select: "drpBoxAllUsersUG", submit: "submitAllUsersUG" },
-    { key: "icd10Attribute", select: "drpBoxICD10", submit: "submitICD10" },
-    { key: "programResourcesAttribute", select: "drpBoxResources", submit: "submitResources" },
-];
+    {
+        key: "healthServiceAttribute",
+        select: "drpBoxA",
+        submit: "submitA",
+        availableIds: attributeIds("dataSetAttribute", "indicatorGroupAttribute"),
+    },
+    {
+        key: "advancedUserGroup",
+        select: "drpBoxAdvancedUG",
+        submit: "submitAdvancedUG",
+        availableIds: userGroupIds,
+    },
+    {
+        key: "allUsersGroup",
+        select: "drpBoxAllUsersUG",
+        submit: "submitAllUsersUG",
+        availableIds: userGroupIds,
+    },
+    {
+        key: "icd10Attribute",
+        select: "drpBoxICD10",
+        submit: "submitICD10",
+        availableIds: attributeIds("dataElementAttribute"),
+    },
+    {
+        key: "programResourcesAttribute",
+        select: "drpBoxResources",
+        submit: "submitResources",
+        availableIds: attributeIds("programAttribute"),
+    },
+] as const;
 
 const textFields: TextField[] = [
     {
@@ -213,17 +261,16 @@ test.describe("10. Admin", () => {
             page,
         }) => {
             const key = `metadata_${metadata.key}`;
+            // From the API: the options of the page arrive after it, so it may not have them yet
+            const saved = await api.getKey<{ value?: string }>(key);
+            const current = saved?.value ?? defaultMetadataIds[metadata.key];
+            const value = (await metadata.availableIds(api)).find(id => id !== current);
+            test.skip(!value, `No other option for ${metadata.key} on this instance`);
+
             await api.withKeys([key, "setup_dossierConfigComplete"], async () => {
                 await admin.load();
-                const select = admin.select(metadata.select);
-                const values = await select
-                    .locator('option:not([value=""])')
-                    .evaluateAll(options => options.map(o => (o as HTMLOptionElement).value));
-                const current = await select.inputValue();
-                const value = values.find(v => v !== current);
-                test.skip(!value, `No other option for ${metadata.key} on this instance`);
-
-                await select.selectOption(value!);
+                // Waits for the option to be there
+                await admin.select(metadata.select).selectOption(value!);
                 await submitAndWait(page, () => admin.submit(metadata.submit).click());
                 await readKeyEventually(api, key, { value });
                 await expect(admin.select(metadata.select)).toHaveValue(value!);

@@ -91,7 +91,12 @@ export const ProgramIndicatorsSection: React.FC<Props> = React.memo(props => {
                 key: "visualization",
                 header: t.dos_Visualization(),
                 helpText: help.programs_pi_visualization_help(),
-                render: p => <VisualizationLink source={p} variant="link" />,
+                render: ({ id, name }) => (
+                    <VisualizationLink
+                        source={{ kind: "programIndicator", id, name }}
+                        variant="link"
+                    />
+                ),
             },
         ],
         canSeeColumn,

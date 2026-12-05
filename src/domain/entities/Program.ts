@@ -1,6 +1,8 @@
 import { Maybe } from "$/utils/ts-utils";
+import { Struct } from "./generic/Struct";
 import { OptionSet } from "./OptionSet";
-import { VisibilityRule } from "./ProgramRule";
+import { ProgramRuleSet, VisibilityRule } from "./ProgramRule";
+import type { LegacyOptions } from "./ProgramStage";
 import { Id, NamedRef } from "./Ref";
 import { AttributeValue } from "./Shared";
 
@@ -13,7 +15,7 @@ export type Program = NamedRef & {
     canReadData: boolean;
 };
 
-export type ProgramAttribute = NamedRef & {
+type ProgramAttributeAttrs = NamedRef & {
     shortName: string;
     formName: string;
     description: string;
@@ -24,6 +26,18 @@ export type ProgramAttribute = NamedRef & {
     /** The rules that hide it. */
     visibility: VisibilityRule[];
 };
+
+export class ProgramAttribute extends Struct<ProgramAttributeAttrs>() {
+    withRules(ruleSet: ProgramRuleSet): ProgramAttribute {
+        return this._update({ visibility: ruleSet.attributeVisibility(this.id) });
+    }
+
+    forDisplay({ showLegacy, legacyOptionIds }: LegacyOptions): ProgramAttribute {
+        return showLegacy
+            ? this
+            : this._update({ optionSet: this.optionSet?.withoutOptions(legacyOptionIds) });
+    }
+}
 
 /** The ids in the resources attribute, "ID1;ID2", also in the documented format "(ID1;ID2)". */
 export function getResourceIds(program: Program, attributeId: Maybe<Id>): Id[] {

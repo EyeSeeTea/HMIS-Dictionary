@@ -1,14 +1,30 @@
+import { anything, capture, imock, instance, verify, when } from "@johanblumenberg/ts-mockito";
 import { MemoryRouter } from "react-router-dom";
-import { fireEvent, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { getTestCompositionRoot } from "$/CompositionRoot";
+import { CompositionRoot } from "$/CompositionRoot";
+import { getTestCompositionRoot } from "$/tests/getTestCompositionRoot";
+import { getTestRepositories } from "$/data/repositories/testRepositories";
 import { Future } from "$/domain/entities/generic/Future";
 import { HealthService } from "$/domain/entities/HealthService";
-import { HealthServiceTranslations } from "$/domain/entities/HealthServiceTranslations";
+import {
+    HealthServiceTranslations,
+    Translation,
+} from "$/domain/entities/HealthServiceTranslations";
+import { Locale } from "$/domain/entities/Shared";
+import { HealthServiceTextRepository } from "$/domain/repositories/HealthServiceTextRepository";
 import { getReactComponent } from "$/utils/tests";
 import { toSupportedLocale } from "$/webapp/utils/locale";
 import { DossierEditor } from "$/webapp/pages/dossiers/DossierEditor";
 import { DossierReader } from "$/webapp/pages/dossiers/DossierReader";
+
+type Dossier = {
+    description: string;
+    dataSet: string;
+    sections: { name: string; dataElements: string[] }[];
+    indicatorGroup: string;
+    indicators: string[];
+};
 
 // TinyMCE needs a real browser: a textarea stands in for it
 vi.mock("$/webapp/components/rich-text-editor/RichTextEditor", () => ({
@@ -22,7 +38,6 @@ vi.mock("$/webapp/components/rich-text-editor/RichTextEditor", () => ({
 }));
 
 const service = HealthService.create({ id: "svc", code: "HS_X_AB", name: "Service AB" });
-const success = <T,>(value: T) => Future.success<Error, T>(value);
 
 describe("toSupportedLocale", () => {
     it("keeps the language and falls back to English", () => {
@@ -35,145 +50,314 @@ describe("toSupportedLocale", () => {
 });
 
 describe("DossierReader", () => {
-    const compositionRoot = getTestCompositionRoot({
-        healthServiceTextRepository: {
-            getText: () => success("<p>About the service</p>"),
-            getTranslations: id =>
-                success(
-                    HealthServiceTranslations.create({ healthServiceId: id, translations: [] })
-                ),
-            saveTranslations: () => success(undefined),
-        },
-        dossierRepository: {
-            getDataSets: () =>
-                success([
-                    {
-                        id: "ds1",
-                        name: "Zeta set",
-                        attributeValues: [{ attributeId: "a", value: "_AB" }],
-                    },
-                ]),
-            getIndicatorGroups: () =>
-                success([
-                    {
-                        id: "ig1",
-                        name: "Group 1",
-                        attributeValues: [{ attributeId: "a", value: "_AB" }],
-                    },
-                ]),
-            getSections: () =>
-                success([
-                    {
-                        id: "sec1",
-                        name: "Section 1",
-                        dataElements: [
-                            { id: "de1", name: "Element 1", formName: "", description: "Desc 1" },
-                        ],
-                    },
-                    { id: "sec2", name: "Comments", dataElements: [] },
-                ]),
-            getIndicators: () =>
-                success([
-                    { id: "i2", name: "Beta", formName: "", description: "" },
-                    { id: "i1", name: "Alpha", formName: "", description: "" },
-                ]),
-        },
-    });
-
-    const renderReader = (canEdit: boolean) =>
-        getReactComponent(
-            <MemoryRouter>
-                <DossierReader
-                    service={service}
-                    canEdit={canEdit}
-                    onCounts={() => {}}
-                    onLoadingChange={() => {}}
-                />
-            </MemoryRouter>,
-            { compositionRoot }
-        );
-
     it("shows the description, the data sets and the indicator groups, without the Comments section", async () => {
-        const view = renderReader(true);
+        const compositionRoot = givenADossier({
+            description: "<p>About the service</p>",
+            dataSet: "Zeta set",
+            sections: [
+                { name: "Section 1", dataElements: ["Element 1"] },
+                { name: "Comments", dataElements: [] },
+            ],
+            indicatorGroup: "Group 1",
+        });
+        renderReader(compositionRoot, { canEdit: true });
 
-        expect(await view.findByText("About the service")).toBeInTheDocument();
-        expect((await view.findAllByText("Zeta set")).length).toBeGreaterThan(0);
-        expect(await view.findByText("Element 1")).toBeInTheDocument();
-        expect(view.queryByText("Section: Comments")).not.toBeInTheDocument();
-        expect(view.getByText("Indicator Group: Group 1")).toBeInTheDocument();
+        await verifyDescription("About the service");
+        await verifyDataSet("Zeta set");
+        await verifySection("Section 1");
+        await verifyDataElement("Element 1");
+        verifyNoSection("Comments");
+        verifyIndicatorGroup("Group 1");
     });
 
-    it("sorts the indicators by name", async () => {
-        const view = renderReader(true);
+    it("lists the indicators by name", async () => {
+        const compositionRoot = givenADossier({ indicators: ["Beta", "Alpha"] });
+        renderReader(compositionRoot, { canEdit: true });
 
-        await view.findByText("Alpha");
-        const names = view.getAllByRole("cell").map(cell => cell.textContent);
-        expect(names.indexOf("Alpha")).toBeLessThan(names.indexOf("Beta"));
+        await verifyIndicatorsInOrder(["Alpha", "Beta"]);
     });
 
-    it("shows the Edit button to who can manage", async () => {
-        const view = renderReader(true);
+    it("offers editing the description to who can manage", async () => {
+        renderReader(givenADossier(), { canEdit: true });
 
-        expect(await view.findByRole("button", { name: /Edit/ })).toBeInTheDocument();
+        await verifyEditingIsOffered();
     });
 
-    it("hides the Edit button from the others", async () => {
-        const view = renderReader(false);
+    it("does not offer editing to the others", async () => {
+        const compositionRoot = givenADossier({ description: "<p>About the service</p>" });
+        renderReader(compositionRoot, { canEdit: false });
 
-        await view.findByText("About the service");
-        expect(view.queryByRole("button", { name: /Edit/ })).not.toBeInTheDocument();
+        await verifyDescription("About the service");
+        verifyEditingIsNotOffered();
     });
 });
 
 describe("DossierEditor", () => {
-    function setup(save: () => ReturnType<typeof success<void>>) {
-        const saveTranslations = vi.fn((_translations: HealthServiceTranslations) => save());
-        const compositionRoot = getTestCompositionRoot({
-            healthServiceTextRepository: {
-                getText: () => success("<p>Original</p>"),
-                getTranslations: id =>
-                    success(
-                        HealthServiceTranslations.create({ healthServiceId: id, translations: [] })
-                    ),
-                saveTranslations,
-            },
+    it("marks the changes as unsaved until the description is saved", async () => {
+        const { compositionRoot } = givenAnEditableDescription({ en: "<p>Original</p>" });
+        renderEditor(compositionRoot);
+        await waitUntilEditable("<p>Original</p>");
+        verifyNoUnsavedChanges();
+
+        writeDescription("<p>Changed</p>");
+        verifyUnsavedChanges();
+        clickOnSave();
+
+        await verifyDescriptionIsSaved();
+    });
+
+    it("saves the edited description in the chosen language", async () => {
+        const { compositionRoot, textRepositoryMock } = givenAnEditableDescription({
+            en: "<p>Original</p>",
+            fr: "<p>Texte</p>",
         });
-        const view = getReactComponent(
-            <MemoryRouter>
-                <DossierEditor service={service} />
-            </MemoryRouter>,
-            { compositionRoot }
-        );
-        return { view, saveTranslations };
-    }
+        renderEditor(compositionRoot);
 
-    it("starts clean, turns dirty on edit and saved after saving under the selected language", async () => {
-        const { view, saveTranslations } = setup(() => success(undefined));
-        const editor = await view.findByLabelText("editor");
-        const save = view.getByRole("button", { name: "Save" });
-        expect(save).toHaveAttribute("data-state", "idle");
-        await waitFor(() => expect(save).toBeEnabled());
+        chooseLanguage("fr");
+        await waitUntilEditable("<p>Texte</p>");
+        writeDescription("<p>Nouveau texte</p>");
+        clickOnSave();
 
-        fireEvent.change(editor, { target: { value: "<p>Changed</p>" } });
-        expect(save).toHaveAttribute("data-state", "dirty");
-
-        fireEvent.click(save);
-        await waitFor(() => expect(save).toHaveAttribute("data-state", "saved"));
-        const [saved] = saveTranslations.mock.calls[0] ?? [];
-        expect(saved?.translations).toEqual([
-            { property: "DESCRIPTION", locale: "en", value: "<p>Changed</p>" },
+        await verifySavedTranslations(textRepositoryMock, [
+            { property: "DESCRIPTION", locale: "fr", value: "<p>Nouveau texte</p>" },
+            { property: "DESCRIPTION", locale: "en", value: "<p>Original</p>" },
         ]);
     });
 
-    it("does not show the saved state when saving fails", async () => {
-        const { view } = setup(() => Future.error(new Error("fail")));
-        const editor = await view.findByLabelText("editor");
+    it("reports that saving failed", async () => {
+        renderEditor(givenAFailingSave({ description: "<p>Original</p>", reason: "Conflict" }));
+        await waitUntilEditable("<p>Original</p>");
 
-        const save = view.getByRole("button", { name: "Save" });
-        await waitFor(() => expect(save).toBeEnabled());
-        fireEvent.change(editor, { target: { value: "x" } });
-        fireEvent.click(save);
+        writeDescription("<p>Changed</p>");
+        clickOnSave();
 
-        await waitFor(() => expect(save).toHaveAttribute("data-state", "error"));
+        await verifySaveFailed();
+    });
+
+    it("explains why the description could not be loaded, and does not allow saving", async () => {
+        renderEditor(givenAFailingLoad("Network error"));
+
+        await verifyNotice("The description could not be loaded", "Network error");
+        verifySavingIsNotAllowed();
     });
 });
+
+/* Preconditions */
+
+/** A service with one data set and one indicator group. */
+function givenADossier(dossier: Partial<Dossier> = {}): CompositionRoot {
+    const {
+        description = "",
+        dataSet = "Data set",
+        sections = [],
+        indicatorGroup = "Indicator group",
+        indicators = [],
+    } = dossier;
+    const ofTheService = [{ attributeId: "a", value: "_AB" }];
+
+    return getTestCompositionRoot({
+        healthServiceTextRepository: textRepository({ getText: () => success(description) }),
+        dossierRepository: {
+            getDataSets: () =>
+                success([{ id: "ds1", name: dataSet, attributeValues: ofTheService }]),
+            getIndicatorGroups: () =>
+                success([{ id: "ig1", name: indicatorGroup, attributeValues: ofTheService }]),
+            getSections: () =>
+                success(
+                    sections.map((section, sectionIndex) => ({
+                        id: `sec${sectionIndex}`,
+                        name: section.name,
+                        dataElements: section.dataElements.map((name, index) => ({
+                            id: `de${sectionIndex}-${index}`,
+                            name,
+                            formName: "",
+                            description: "",
+                        })),
+                    }))
+                ),
+            getIndicators: () =>
+                success(
+                    indicators.map((name, index) => ({
+                        id: `i${index}`,
+                        name,
+                        formName: "",
+                        description: "",
+                    }))
+                ),
+        },
+    });
+}
+
+function givenAnEditableDescription(descriptions: Partial<Record<Locale, string>>) {
+    const textRepositoryMock = imock<HealthServiceTextRepository>();
+    when(textRepositoryMock.getText(anything(), anything())).thenCall(
+        (_id: string, locale: Locale) => success(descriptions[locale] ?? "")
+    );
+    const translations = Object.entries(descriptions).map(([locale, value]) => ({
+        property: "DESCRIPTION",
+        locale,
+        value,
+    }));
+    when(textRepositoryMock.getTranslations(service.id)).thenReturn(
+        success(HealthServiceTranslations.create({ healthServiceId: service.id, translations }))
+    );
+    when(textRepositoryMock.saveTranslations(anything())).thenReturn(success<void>(undefined));
+    const compositionRoot = getTestCompositionRoot({
+        healthServiceTextRepository: instance(textRepositoryMock),
+    });
+
+    return { compositionRoot, textRepositoryMock };
+}
+
+function givenAFailingSave({
+    description,
+    reason,
+}: {
+    description: string;
+    reason: string;
+}): CompositionRoot {
+    return givenATextRepository({
+        getText: () => success(description),
+        saveTranslations: () => Future.error(new Error(reason)),
+    });
+}
+
+function givenAFailingLoad(reason: string): CompositionRoot {
+    return givenATextRepository({ getText: () => Future.error(new Error(reason)) });
+}
+
+function givenATextRepository(overrides: Partial<HealthServiceTextRepository>): CompositionRoot {
+    return getTestCompositionRoot({ healthServiceTextRepository: textRepository(overrides) });
+}
+
+function textRepository(
+    overrides: Partial<HealthServiceTextRepository>
+): HealthServiceTextRepository {
+    return { ...getTestRepositories().healthServiceTextRepository, ...overrides };
+}
+
+/* Rendering and actions */
+
+function renderReader(compositionRoot: CompositionRoot, { canEdit }: { canEdit: boolean }) {
+    getReactComponent(
+        <MemoryRouter>
+            <DossierReader
+                service={service}
+                canEdit={canEdit}
+                onCounts={() => {}}
+                onLoadingChange={() => {}}
+            />
+        </MemoryRouter>,
+        { compositionRoot }
+    );
+}
+
+function renderEditor(compositionRoot: CompositionRoot) {
+    getReactComponent(
+        <MemoryRouter>
+            <DossierEditor service={service} />
+        </MemoryRouter>,
+        { compositionRoot }
+    );
+}
+
+/** The editor shows the text and, a moment later, allows saving. */
+async function waitUntilEditable(description: string) {
+    await screen.findByDisplayValue(description);
+    await waitFor(() => expect(getSaveButton()).toBeEnabled());
+}
+
+function chooseLanguage(locale: Locale) {
+    fireEvent.change(screen.getByTestId("editor-language"), { target: { value: locale } });
+}
+
+function writeDescription(html: string) {
+    fireEvent.change(screen.getByLabelText("editor"), { target: { value: html } });
+}
+
+function clickOnSave() {
+    fireEvent.click(getSaveButton());
+}
+
+function getSaveButton() {
+    return screen.getByRole("button", { name: "Save" });
+}
+
+/* Verifications */
+
+async function verifyDescription(text: string) {
+    expect(await screen.findByText(text)).toBeInTheDocument();
+}
+
+async function verifyDataSet(name: string) {
+    const heading = await screen.findByRole("heading", { name: `Data Set: ${name}` });
+    expect(heading).toBeInTheDocument();
+}
+
+async function verifySection(name: string) {
+    expect(await screen.findByText(`Section: ${name}`)).toBeInTheDocument();
+}
+
+/** Only meaningful once another section has been verified. */
+function verifyNoSection(name: string) {
+    expect(screen.queryByText(`Section: ${name}`)).not.toBeInTheDocument();
+}
+
+async function verifyDataElement(name: string) {
+    expect(await screen.findByText(name)).toBeInTheDocument();
+}
+
+function verifyIndicatorGroup(name: string) {
+    expect(screen.getByText(`Indicator Group: ${name}`)).toBeInTheDocument();
+}
+
+async function verifyIndicatorsInOrder(names: string[]) {
+    const [first = ""] = names;
+    await screen.findByText(first);
+    const cells = screen.getAllByRole("cell").map(cell => cell.textContent ?? "");
+    expect(cells.filter(text => names.includes(text))).toEqual(names);
+}
+
+async function verifyEditingIsOffered() {
+    expect(await screen.findByRole("button", { name: /Edit/ })).toBeInTheDocument();
+}
+
+function verifyEditingIsNotOffered() {
+    expect(screen.queryByRole("button", { name: /Edit/ })).not.toBeInTheDocument();
+}
+
+function verifyNoUnsavedChanges() {
+    expect(getSaveButton()).toHaveAttribute("data-state", "idle");
+}
+
+function verifyUnsavedChanges() {
+    expect(getSaveButton()).toHaveAttribute("data-state", "dirty");
+}
+
+async function verifyDescriptionIsSaved() {
+    await waitFor(() => expect(getSaveButton()).toHaveAttribute("data-state", "saved"));
+}
+
+async function verifySaveFailed() {
+    await waitFor(() => expect(getSaveButton()).toHaveAttribute("data-state", "error"));
+}
+
+async function verifySavedTranslations(
+    textRepositoryMock: HealthServiceTextRepository,
+    expected: Translation[]
+) {
+    await waitFor(() => verify(textRepositoryMock.saveTranslations(anything())).called());
+    const [saved] = capture(textRepositoryMock.saveTranslations).first();
+    expect(saved?.translations).toEqual(expected);
+}
+
+async function verifyNotice(title: string, reason: string) {
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(screen.getByText(reason)).toBeInTheDocument();
+}
+
+function verifySavingIsNotAllowed() {
+    expect(getSaveButton()).toBeDisabled();
+}
+
+const success = <T,>(value: T) => Future.success<Error, T>(value);

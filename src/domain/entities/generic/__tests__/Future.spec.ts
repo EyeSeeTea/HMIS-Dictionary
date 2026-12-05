@@ -1,4 +1,5 @@
-import { describe, expect, test, it, vi, expectTypeOf } from "vitest";
+import { anything, capture, fnmock, instance, verify, when } from "@johanblumenberg/ts-mockito";
+import { describe, expect, test, it, expectTypeOf } from "vitest";
 import { Future } from "$/domain/entities/generic/Future";
 import {
     ParallelAccumulatedData,
@@ -24,28 +25,28 @@ describe("Basic builders", () => {
 
 describe("run", () => {
     it("calls the sucess branch with the value", async () => {
-        const success = vi.fn();
-        const reject = vi.fn();
+        const success = fnmock<(value: unknown) => void>();
+        const reject = fnmock<(error: unknown) => void>();
 
-        Future.success(1).run(success, reject);
+        Future.success(1).run(instance(success), instance(reject));
         await nextTick();
 
-        expect(success).toHaveBeenCalledTimes(1);
-        expect(success.mock.calls[0]).toEqual([1]);
-        expect(reject).not.toHaveBeenCalled();
+        verify(success(anything())).once();
+        expect(capture(success).first()).toEqual([1]);
+        verify(reject(anything())).never();
     });
 
     it("calls the error branch with the error", async () => {
-        const success = vi.fn();
-        const reject = vi.fn();
+        const success = fnmock<(value: unknown) => void>();
+        const reject = fnmock<(error: unknown) => void>();
 
         const async = Future.error({ errorCode: "E12" });
-        async.run(success, reject);
+        async.run(instance(success), instance(reject));
         await nextTick();
 
-        expect(success).not.toHaveBeenCalled();
-        expect(reject).toHaveBeenCalledTimes(1);
-        const error = reject.mock.calls[0]?.[0];
+        verify(success(anything())).never();
+        verify(reject(anything())).once();
+        const error = capture(reject).first()[0];
         expect(error).toEqual({ errorCode: "E12" });
     });
 });
@@ -161,16 +162,17 @@ describe("Future.block", () => {
     describe("when the helper $.error is called", () => {
         it("returns that async error as the async result", async () => {
             const value1 = 1;
-            const double = vi.fn((x: number) => x);
+            const double = fnmock<(value: number) => number>();
+            when(double(anything())).thenCall((value: number) => value);
 
             const result$ = Future.block_<Error>()(async $ => {
                 if (value1 > 0) $.throw(new Error("message"));
-                const value = await $(Future.success(double(1)));
+                const value = await $(Future.success(instance(double)(1)));
                 return value;
             });
 
             await expectAsync(result$, { toThrow: new Error("message") });
-            expect(double).not.toHaveBeenCalled();
+            verify(double(anything())).never();
         });
     });
 });
@@ -201,15 +203,15 @@ describe("fromComputation", () => {
 
 describe("cancel", () => {
     it("cancels the async and the error branch is not called", async () => {
-        const success = vi.fn();
-        const reject = vi.fn();
+        const success = fnmock<(value: unknown) => void>();
+        const reject = fnmock<(error: unknown) => void>();
 
-        const cancel = Future.sleep(1).run(success, reject);
+        const cancel = Future.sleep(1).run(instance(success), instance(reject));
         cancel?.();
         await nextTick();
 
-        expect(success).not.toHaveBeenCalled();
-        expect(reject).toHaveBeenCalledTimes(0);
+        verify(success(anything())).never();
+        verify(reject(anything())).never();
     });
 });
 

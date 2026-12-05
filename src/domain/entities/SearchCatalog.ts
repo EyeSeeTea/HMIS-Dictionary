@@ -131,15 +131,14 @@ export class SearchCatalog extends Struct<SearchCatalogAttrs>() {
 
         const programs = sources.programs.filter(
             program =>
-                !isHiddenProgramName(program.name) &&
-                !settings.blacklist.programIds.includes(program.id)
+                !isHiddenProgramName(program.name) && !settings.isProgramBlacklisted(program.id)
         );
 
         const dataElements = sources.dataElements
             .filter(source => !settings.isDataElementBlacklisted(source.groupIds))
             .map((source): SearchObject => {
                 const dataSets = source.dataSets.filter(
-                    dataSet => !settings.blacklist.dataSetIds.includes(dataSet.id)
+                    dataSet => !settings.isDataSetBlacklisted(dataSet.id)
                 );
                 const elementPrograms = programs.filter(program =>
                     program.dataElementIds.includes(source.id)

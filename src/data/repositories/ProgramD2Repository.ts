@@ -213,18 +213,20 @@ export class ProgramD2Repository implements ProgramRepository {
                 paging: false,
             })
         ).map(({ programTrackedEntityAttributes }) =>
-            programTrackedEntityAttributes.map(({ mandatory, trackedEntityAttribute: tea }) => ({
-                id: tea.id,
-                name: tea.displayName,
-                shortName: text(tea.displayShortName),
-                formName: text(tea.displayFormName),
-                description: text(tea.displayDescription),
-                valueType: tea.valueType,
-                aggregationType: text(tea.aggregationType),
-                optionSet: toOptionSet(tea.optionSet),
-                mandatory: mandatory,
-                visibility: [], // The use case fills it from the program rules
-            }))
+            programTrackedEntityAttributes.map(({ mandatory, trackedEntityAttribute: tea }) =>
+                ProgramAttribute.create({
+                    id: tea.id,
+                    name: tea.displayName,
+                    shortName: text(tea.displayShortName),
+                    formName: text(tea.displayFormName),
+                    description: text(tea.displayDescription),
+                    valueType: tea.valueType,
+                    aggregationType: text(tea.aggregationType),
+                    optionSet: toOptionSet(tea.optionSet),
+                    mandatory: mandatory,
+                    visibility: [],
+                })
+            )
         );
     }
 

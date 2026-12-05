@@ -21,7 +21,7 @@ export class GetProgramsUseCase {
             : this.programRepository.getAll();
 
         return programs.map(all =>
-            all.filter(program => !settings.blacklist.programIds.includes(program.id))
+            all.filter(program => !settings.isProgramBlacklisted(program.id))
         );
     }
 }

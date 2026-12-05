@@ -48,6 +48,14 @@ export class AppSettings extends Struct<AppSettingsAttrs>() {
         return this.dossierConfigComplete;
     }
 
+    isProgramBlacklisted(id: Id): boolean {
+        return this.blacklist.programIds.includes(id);
+    }
+
+    isDataSetBlacklisted(id: Id): boolean {
+        return this.blacklist.dataSetIds.includes(id);
+    }
+
     isDataElementBlacklisted(groupIds: Id[]): boolean {
         return includesAny(this.blacklist.dataElementGroupIds, groupIds);
     }

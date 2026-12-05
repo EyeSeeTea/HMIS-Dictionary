@@ -12,6 +12,8 @@ test.describe("HIS: Search export", () => {
         await search.table.sortBy(NAME);
         await search.table.sortBy(NAME);
         const onScreen = await search.table.columnValues(NAME);
+        // With a single name any order would match
+        expect(new Set(onScreen).size).toBeGreaterThan(1);
 
         const file = await search.download(() => search.exportButton.click());
         const sheets = await readXlsx(file.path);

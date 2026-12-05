@@ -1,4 +1,4 @@
-import { getTestCompositionRoot } from "$/CompositionRoot";
+import { getTestCompositionRoot } from "$/tests/getTestCompositionRoot";
 import { describe, expect, it } from "vitest";
 
 describe("GetCurrentUserUseCase", () => {

@@ -1,119 +1,196 @@
-import { fireEvent, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
-import { getTestCompositionRoot } from "$/CompositionRoot";
+import {
+    anything,
+    capture,
+    fnmock,
+    imock,
+    instance,
+    verify,
+    when,
+} from "@johanblumenberg/ts-mockito";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { CompositionRoot } from "$/CompositionRoot";
+import { getTestCompositionRoot } from "$/tests/getTestCompositionRoot";
 import { Future } from "$/domain/entities/generic/Future";
 import { LayoutSettings } from "$/domain/entities/LayoutSettings";
+import { LayoutSettingsRepository } from "$/domain/repositories/LayoutSettingsRepository";
+import { Id, NamedRef } from "$/domain/entities/Ref";
 import { getReactComponent } from "$/utils/tests";
 import { LayoutSettingsDialog } from "$/webapp/components/layout-settings/LayoutSettingsDialog";
 
-const settings = LayoutSettings.defaults("search", "LjRqO9XzQPs");
+const unknownGroupWarning = "All UID's must be a valid userGroup";
 
-function setup(options: { existingGroups?: string[] } = {}) {
-    const save = vi.fn(() => Future.success<Error, void>(undefined));
+describe("LayoutSettingsDialog", () => {
+    it("lists sections and their columns with the stored groups, by name", async () => {
+        const { compositionRoot } = givenUserGroups([{ id: "LjRqO9XzQPs", name: "Stored group" }]);
+        renderDialog(compositionRoot, { storedGroup: "LjRqO9XzQPs" });
+
+        await verifySelectedGroups(["Stored group"]);
+        verifyListed("Data Elements or Indicators - Basics");
+        verifyListed("Name");
+    });
+
+    it("shows a stored group missing on the instance by its id", async () => {
+        const { compositionRoot } = givenUserGroups([]);
+        renderDialog(compositionRoot, { storedGroup: "LjRqO9XzQPs" });
+
+        await verifySelectedGroups(["LjRqO9XzQPs (not found)"]);
+    });
+
+    it("allows restoring the stored groups only after a change", async () => {
+        const { compositionRoot } = givenUserGroups([{ id: "LjRqO9XzQPs", name: "Stored group" }]);
+        renderDialog(compositionRoot, { storedGroup: "LjRqO9XzQPs" });
+        await verifySelectedGroups(["Stored group"]);
+        verifyRestoreIsNotAllowed();
+
+        removeGroup("Stored group");
+        verifyRestoreIsAllowed();
+        await verifySelectedGroups([]);
+        restoreChanges();
+
+        await verifySelectedGroups(["Stored group"]);
+        verifyRestoreIsNotAllowed();
+    });
+
+    it("applies without saving when nothing changed", async () => {
+        const { compositionRoot, layouts } = givenUserGroups([]);
+        const { onApplied } = renderDialog(compositionRoot, { storedGroup: "LjRqO9XzQPs" });
+
+        applyChanges();
+
+        await verifyChangesApplied(onApplied);
+        verifyNothingSaved(layouts);
+    });
+
+    it("rejects unknown groups, and removes the warning when the groups are edited", async () => {
+        const { compositionRoot, layouts } = givenUserGroups([{ id: "known", name: "New group" }]);
+        renderDialog(compositionRoot, { storedGroup: "LjRqO9XzQPs" });
+
+        await chooseGroup("New group");
+        applyChanges();
+
+        await verifyWarning(unknownGroupWarning);
+        verifyNothingSaved(layouts);
+
+        removeGroup("LjRqO9XzQPs (not found)");
+
+        verifyNoWarning(unknownGroupWarning);
+    });
+
+    it("saves the chosen groups and applies the changes", async () => {
+        const { compositionRoot, layouts } = givenUserGroups([
+            { id: "LjRqO9XzQPs", name: "Stored group" },
+            { id: "known", name: "New group" },
+        ]);
+        const { onApplied } = renderDialog(compositionRoot, { storedGroup: "LjRqO9XzQPs" });
+
+        await chooseGroup("New group");
+        applyChanges();
+
+        await verifyChangesApplied(onApplied);
+        verifySavedGroups(layouts, ["LjRqO9XzQPs", "known"]);
+    });
+});
+
+/* Preconditions */
+
+function givenUserGroups(groups: NamedRef[]) {
+    const layouts = imock<LayoutSettingsRepository>();
+    when(layouts.get(anything())).thenReturn(Future.success(undefined));
+    when(layouts.save(anything())).thenReturn(Future.success(undefined));
     const compositionRoot = getTestCompositionRoot({
-        layoutSettingsRepository: { get: () => Future.success(undefined), save },
+        layoutSettingsRepository: instance(layouts),
         userGroupRepository: {
-            getAll: () =>
-                Future.success(
-                    (options.existingGroups ?? []).map(id => ({ id, name: `Group ${id}` }))
-                ),
+            getAll: () => Future.success(groups),
             exists: () => Future.success(true),
         },
     });
-    const onApplied = vi.fn();
-    const view = getReactComponent(
-        <LayoutSettingsDialog settings={settings} onClose={() => {}} onApplied={onApplied} />,
+
+    return { compositionRoot, layouts };
+}
+
+/* Rendering and actions */
+
+/** The dialog of the Search screen, with the stored advanced user group. */
+function renderDialog(compositionRoot: CompositionRoot, { storedGroup }: { storedGroup: Id }) {
+    const onApplied = fnmock<() => void>();
+    getReactComponent(
+        <LayoutSettingsDialog
+            settings={LayoutSettings.defaults("search", storedGroup)}
+            onClose={() => {}}
+            onApplied={instance(onApplied)}
+        />,
         { compositionRoot }
     );
 
-    return { view, save, onApplied };
+    return { onApplied };
 }
 
-type View = ReturnType<typeof setup>["view"];
-
-/** The chips of the selected groups, by name. */
-async function selectedGroups(view: View): Promise<string[]> {
-    const select = await view.findByTestId("advanced-user-groups");
-    await waitFor(() => expect(select).not.toHaveTextContent("Loading"));
-    return within(select)
-        .queryAllByTestId(/chip$/)
-        .map(chip => chip.textContent ?? "");
+async function chooseGroup(name: string) {
+    const select = await screen.findByTestId("advanced-user-groups");
+    fireEvent.click(within(select).getByTestId(/input$/));
+    fireEvent.click(await screen.findByText(name));
 }
 
-async function pickGroup(view: View, name: string) {
-    fireEvent.click(within(await view.findByTestId("advanced-user-groups")).getByTestId(/input$/));
-    fireEvent.click(await view.findByText(name));
-}
-
-function removeGroup(view: View, name: string) {
-    const chip = within(view.getByTestId("advanced-user-groups")).getByText(name);
+function removeGroup(name: string) {
+    const chip = within(screen.getByTestId("advanced-user-groups")).getByText(name);
     // eslint-disable-next-line testing-library/no-node-access
     const remove = chip.closest("[data-test$='chip']")?.querySelector("[data-test$='remove']");
     if (!remove) throw new Error(`No remove button for ${name}`);
     fireEvent.click(remove);
 }
 
-const apply = (view: View) => fireEvent.click(view.getByRole("button", { name: "Apply changes" }));
+function applyChanges() {
+    fireEvent.click(screen.getByRole("button", { name: "Apply changes" }));
+}
 
-describe("LayoutSettingsDialog", () => {
-    it("lists sections and their columns with the stored groups, by name", async () => {
-        const { view } = setup({ existingGroups: ["LjRqO9XzQPs"] });
+function restoreChanges() {
+    fireEvent.click(getRestoreButton());
+}
 
-        expect(await selectedGroups(view)).toEqual(["Group LjRqO9XzQPs"]);
-        expect(view.getByText("Data Elements or Indicators - Basics")).toBeInTheDocument();
-        expect(view.getAllByText("Name").length).toBeGreaterThan(0);
-    });
+function getRestoreButton() {
+    return screen.getByRole("button", { name: "Restore changes" });
+}
 
-    it("shows a stored group missing on the instance by its id", async () => {
-        const { view } = setup();
+/* Verifications */
 
-        expect(await selectedGroups(view)).toEqual(["LjRqO9XzQPs (not found)"]);
-    });
+/** The chips of the selected groups, by name, once the groups have loaded. */
+async function verifySelectedGroups(names: string[]) {
+    const select = await screen.findByTestId("advanced-user-groups");
+    await waitFor(() => expect(select).not.toHaveTextContent("Loading"));
+    const chips = within(select).queryAllByTestId(/chip$/);
+    expect(chips.map(chip => chip.textContent)).toEqual(names);
+}
 
-    it("disables Restore until something changes, then undoes it", async () => {
-        const { view } = setup({ existingGroups: ["LjRqO9XzQPs"] });
-        const restore = view.getByRole("button", { name: "Restore changes" });
-        await selectedGroups(view);
-        expect(restore).toBeDisabled();
+function verifyListed(text: string) {
+    expect(screen.getAllByText(text).length).toBeGreaterThan(0);
+}
 
-        removeGroup(view, "Group LjRqO9XzQPs");
-        expect(restore).toBeEnabled();
-        expect(await selectedGroups(view)).toEqual([]);
+function verifyRestoreIsAllowed() {
+    expect(getRestoreButton()).toBeEnabled();
+}
 
-        fireEvent.click(restore);
-        expect(await selectedGroups(view)).toEqual(["Group LjRqO9XzQPs"]);
-        expect(restore).toBeDisabled();
-    });
+function verifyRestoreIsNotAllowed() {
+    expect(getRestoreButton()).toBeDisabled();
+}
 
-    it("reloads without saving when nothing changed", () => {
-        const { view, save, onApplied } = setup();
+async function verifyWarning(message: string) {
+    expect(await screen.findByText(message)).toBeInTheDocument();
+}
 
-        apply(view);
+function verifyNoWarning(message: string) {
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+}
 
-        expect(onApplied).toHaveBeenCalled();
-        expect(save).not.toHaveBeenCalled();
-    });
+async function verifyChangesApplied(onApplied: () => void) {
+    await waitFor(() => verify(onApplied()).called());
+}
 
-    it("shows the group error for unknown groups and clears it when editing", async () => {
-        const { view, save } = setup({ existingGroups: ["known"] });
+function verifyNothingSaved(layouts: LayoutSettingsRepository) {
+    verify(layouts.save(anything())).never();
+}
 
-        await pickGroup(view, "Group known");
-        apply(view);
-
-        expect(await view.findByText("All UID's must be a valid userGroup")).toBeInTheDocument();
-        expect(save).not.toHaveBeenCalled();
-
-        removeGroup(view, "LjRqO9XzQPs (not found)");
-        expect(view.queryByText("All UID's must be a valid userGroup")).not.toBeInTheDocument();
-    });
-
-    it("saves valid changes and reloads", async () => {
-        const { view, save, onApplied } = setup({ existingGroups: ["LjRqO9XzQPs", "known"] });
-
-        await pickGroup(view, "Group known");
-        apply(view);
-
-        await waitFor(() => expect(onApplied).toHaveBeenCalled());
-        expect(save).toHaveBeenCalledOnce();
-    });
-});
+function verifySavedGroups(layouts: LayoutSettingsRepository, ids: Id[]) {
+    verify(layouts.save(anything())).once();
+    expect(capture(layouts.save).first()[0].advancedUserGroupIds).toEqual(ids);
+}

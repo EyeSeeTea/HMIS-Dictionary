@@ -1,13 +1,68 @@
-import { describe, expect, it, vi } from "vitest";
+import { imock, instance, verify, when } from "@johanblumenberg/ts-mockito";
+import { describe, expect, it } from "vitest";
 import { CacheEntry, MetadataCache } from "$/data/IndexedDbCache";
 import { SearchCachedRepository } from "$/data/repositories/SearchCachedRepository";
-import { getTestRepositories } from "$/data/repositories/testRepositories";
+import { SearchRepository } from "$/domain/repositories/SearchRepository";
+import { NamedRef } from "$/domain/entities/Ref";
 import { Future } from "$/domain/entities/generic/Future";
 
-const success = <T>(value: T) => Future.success<Error, T>(value);
 const day = 24 * 60 * 60 * 1000;
 
-function setup() {
+describe("SearchCachedRepository", () => {
+    it("loads from the server once, while the signature is the same", async () => {
+        const options = [{ id: "co", name: "Option" }];
+        const { repository, inner } = givenCachedCategoryOptions(options, "s1");
+
+        const first = await repository.getCategoryOptions().toPromise();
+        const second = await repository.getCategoryOptions().toPromise();
+
+        expect(first).toEqual(options);
+        expect(second).toEqual(options);
+        verify(inner.getCategoryOptions()).once();
+    });
+
+    it("loads again when the signature changes", async () => {
+        const { repository, inner, state } = givenCachedCategoryOptions([], "s1");
+
+        await repository.getCategoryOptions().toPromise();
+        state.signature = "s2";
+        await repository.getCategoryOptions().toPromise();
+
+        verify(inner.getCategoryOptions()).twice();
+    });
+
+    it("loads again when the entry is too old", async () => {
+        const { repository, inner, state } = givenCachedCategoryOptions([], "s1");
+
+        await repository.getCategoryOptions().toPromise();
+        state.now += day + 1;
+        await repository.getCategoryOptions().toPromise();
+
+        verify(inner.getCategoryOptions()).twice();
+    });
+
+    it("loads from the server when the signature fails", async () => {
+        const inner = givenCategoryOptions([]);
+        const repository = new SearchCachedRepository(
+            instance(inner),
+            () => Future.error(new Error("No signature")),
+            { get: () => success(undefined), set: () => success(undefined) }
+        );
+
+        await repository.getCategoryOptions().toPromise();
+        await repository.getCategoryOptions().toPromise();
+
+        verify(inner.getCategoryOptions()).twice();
+    });
+});
+
+function givenCategoryOptions(options: NamedRef[]) {
+    const repository = imock<SearchRepository>();
+    when(repository.getCategoryOptions()).thenReturn(success(options));
+    return repository;
+}
+
+function givenCachedCategoryOptions(options: NamedRef[], signature: string) {
     const entries = new Map<string, CacheEntry>();
     const cache: MetadataCache = {
         get: key => success(entries.get(key)),
@@ -16,61 +71,16 @@ function setup() {
             return success(undefined);
         },
     };
-    const getCategoryOptions = vi.fn(() => success([{ id: "co", name: "Option" }]));
-    const inner = { ...getTestRepositories().searchRepository, getCategoryOptions };
-    const state = { signature: "s1", now: 1000 };
+    const inner = givenCategoryOptions(options);
+    const state = { signature, now: 1000 };
     const repository = new SearchCachedRepository(
-        inner,
+        instance(inner),
         () => success(state.signature),
         cache,
         () => state.now
     );
 
-    return { repository, getCategoryOptions, state };
+    return { repository, inner, state };
 }
 
-describe("SearchCachedRepository", () => {
-    it("loads from the server once, while the signature is the same", async () => {
-        const { repository, getCategoryOptions } = setup();
-
-        const first = await repository.getCategoryOptions().toPromise();
-        const second = await repository.getCategoryOptions().toPromise();
-
-        expect(second).toEqual(first);
-        expect(getCategoryOptions).toHaveBeenCalledTimes(1);
-    });
-
-    it("loads again when the signature changes", async () => {
-        const { repository, getCategoryOptions, state } = setup();
-
-        await repository.getCategoryOptions().toPromise();
-        state.signature = "s2";
-        await repository.getCategoryOptions().toPromise();
-
-        expect(getCategoryOptions).toHaveBeenCalledTimes(2);
-    });
-
-    it("loads again when the entry is too old", async () => {
-        const { repository, getCategoryOptions, state } = setup();
-
-        await repository.getCategoryOptions().toPromise();
-        state.now += day + 1;
-        await repository.getCategoryOptions().toPromise();
-
-        expect(getCategoryOptions).toHaveBeenCalledTimes(2);
-    });
-
-    it("loads from the server when the signature fails", async () => {
-        const getCategoryOptions = vi.fn(() => success([]));
-        const repository = new SearchCachedRepository(
-            { ...getTestRepositories().searchRepository, getCategoryOptions },
-            () => Future.error(new Error("No signature")),
-            { get: () => success(undefined), set: () => success(undefined) }
-        );
-
-        await repository.getCategoryOptions().toPromise();
-        await repository.getCategoryOptions().toPromise();
-
-        expect(getCategoryOptions).toHaveBeenCalledTimes(2);
-    });
-});
+const success = <T>(value: T) => Future.success<Error, T>(value);

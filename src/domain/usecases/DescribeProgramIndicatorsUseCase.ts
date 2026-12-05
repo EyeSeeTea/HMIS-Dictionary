@@ -1,4 +1,4 @@
-import { DescribeExpressionsUseCase } from "$/domain/usecases/DescribeExpressionsUseCase";
+import { ExpressionDescriber } from "$/domain/services/ExpressionDescriber";
 import { FutureData } from "$/domain/entities/generic/Future";
 import { ProgramIndicator } from "$/domain/entities/ProgramIndicator";
 import { ProgramStage } from "$/domain/entities/ProgramStage";
@@ -9,7 +9,7 @@ function unique(values: string[]): string[] {
 }
 
 export class DescribeProgramIndicatorsUseCase {
-    constructor(private describeExpressions: DescribeExpressionsUseCase) {}
+    constructor(private expressionDescriber: ExpressionDescriber) {}
 
     execute(
         programIndicators: ProgramIndicator[],
@@ -29,13 +29,13 @@ export class DescribeProgramIndicatorsUseCase {
         const report = (offset: number) => (progress: Progress) =>
             onProgress?.({ current: offset + progress.current, total });
 
-        const { describeExpressions } = this;
+        const { expressionDescriber } = this;
 
-        return describeExpressions
-            .execute("programIndicatorExpression", expressions, report(0))
+        return expressionDescriber
+            .describe("programIndicatorExpression", expressions, report(0))
             .flatMap(expressionTexts =>
-                describeExpressions
-                    .execute("programIndicatorFilter", filters, report(expressions.length))
+                expressionDescriber
+                    .describe("programIndicatorFilter", filters, report(expressions.length))
                     .map(filterTexts =>
                         items.map(item =>
                             item.programIndicator.withTexts(

@@ -19,7 +19,7 @@ async function saveFixtures() {
     try {
         const fixtures = await discoverFixtures(api);
         fs.writeFileSync(fixturesFile, JSON.stringify(fixtures, null, 2));
-        console.log(`Fixtures (${fixturesFile}):\n${JSON.stringify(fixtures, null, 2)}`);
+        console.info(`Fixtures (${fixturesFile}):\n${JSON.stringify(fixtures, null, 2)}`);
     } finally {
         await api.dispose();
     }

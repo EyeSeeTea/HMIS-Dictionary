@@ -1,7 +1,6 @@
 import { Struct } from "./generic/Struct";
-import { Indicator } from "./Indicator";
-import { ProgramIndicator } from "./ProgramIndicator";
-import { Id } from "./Ref";
+import { IndicatorFormula } from "./IndicatorFormula";
+import { Id, NamedRef } from "./Ref";
 import { Maybe } from "$/utils/ts-utils";
 
 export type IndicatorVisualizationAttrs = {
@@ -11,13 +10,19 @@ export type IndicatorVisualizationAttrs = {
     allUsersGroupId: Maybe<Id>;
 };
 
+export type IndicatorVisualizationSource = NamedRef &
+    (
+        | { kind: "indicator"; numerator: IndicatorFormula; denominator: IndicatorFormula }
+        | { kind: "programIndicator" }
+    );
+
 export class IndicatorVisualization extends Struct<IndicatorVisualizationAttrs>() {
     static build(
-        source: Indicator | ProgramIndicator,
+        source: IndicatorVisualizationSource,
         allUsersGroupId: Maybe<Id>
     ): IndicatorVisualization {
         const formulaIds =
-            source instanceof Indicator
+            source.kind === "indicator"
                 ? [
                       ...source.numerator.visualizationItemIds(),
                       ...source.denominator.visualizationItemIds(),
