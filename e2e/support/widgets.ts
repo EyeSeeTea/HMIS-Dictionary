@@ -230,3 +230,70 @@ export class MultiSelect {
             .click();
     }
 }
+
+/**
+ * The item selector of Dossiers, Programs, Data Sets and Indicators (DHIS2's SimpleSingleSelect).
+ * Its list of items only exists while it is open, over the page.
+ */
+export class ItemSelector {
+    readonly combobox: Locator;
+
+    constructor(private scope: Root) {
+        this.combobox = scope.locator('[data-test="item-selector"]').getByRole("combobox");
+    }
+
+    get list() {
+        return this.scope.getByRole("listbox");
+    }
+
+    get options() {
+        return this.list.getByRole("option");
+    }
+
+    get filter() {
+        return this.combobox.locator("input");
+    }
+
+    /** Opens the list, and waits for the items, which may still be loading. */
+    async open() {
+        if ((await this.combobox.getAttribute("aria-expanded")) !== "true") {
+            await this.combobox.click();
+        }
+        await expect(this.options.first()).toBeAttached({ timeout: 120_000 });
+    }
+
+    /** With Tab, which closes it without choosing: Escape chooses the highlighted item. */
+    async close() {
+        await this.filter.press("Tab");
+        await expect(this.list).toHaveCount(0);
+    }
+
+    async waitForItems() {
+        await this.open();
+        await this.close();
+    }
+
+    /** Reads the items in the open list, and closes it. */
+    async read<T>(read: (options: Locator) => Promise<T>): Promise<T> {
+        await this.open();
+        const result = await read(this.options);
+        await this.close();
+        return result;
+    }
+
+    /** The names as they are, from the accessible names: the shown text collapses double spaces. */
+    async labels(): Promise<string[]> {
+        const names = await this.read(options =>
+            options.evaluateAll(elements => elements.map(e => e.getAttribute("aria-label") ?? ""))
+        );
+        return names.map(name => name.trim());
+    }
+
+    /** Chooses an item by its whole name, typing it first, as a user would in a long list. */
+    async pick(label: string) {
+        await this.open();
+        await this.filter.fill(label);
+        await this.list.getByRole("option", { name: label, exact: true }).first().click();
+        await expect(this.list).toHaveCount(0);
+    }
+}

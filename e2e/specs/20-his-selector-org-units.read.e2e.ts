@@ -19,7 +19,7 @@ test.describe("HIS: limit the selectors to the org units of the user", () => {
         const orphan = all.find((d: any) => !d.organisationUnits && !blacklistDS.includes(d.id));
 
         await dataSets.load();
-        expect(await dataSets.optionLabels()).toContain(orphan.displayName);
+        expect(await dataSets.selector.labels()).toContain(orphan.displayName);
     });
 
     test("On: data sets are limited, and the blacklist still applies", async ({
@@ -44,7 +44,7 @@ test.describe("HIS: limit the selectors to the org units of the user", () => {
         await mockKeys(page, limitOn);
         await mockUserOrgUnit(page, orgUnit.id);
         await dataSets.load();
-        await expect.poll(async () => (await dataSets.optionLabels()).sort()).toEqual(names);
+        await expect.poll(async () => (await dataSets.selector.labels()).sort()).toEqual(names);
     });
 
     test("On: programs are limited", async ({ programs, api, page }) => {
@@ -66,7 +66,7 @@ test.describe("HIS: limit the selectors to the org units of the user", () => {
         await mockUserOrgUnit(page, orgUnit.id);
         await programs.load();
         await expect
-            .poll(async () => (await programs.optionLabels()).sort())
+            .poll(async () => (await programs.selector.labels()).sort())
             .toEqual(expected.map((p: any) => p.displayName).sort());
     });
 });

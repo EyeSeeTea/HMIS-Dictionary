@@ -6,7 +6,7 @@ import { Api } from "./api";
 import { escapeRegex } from "./data";
 import { env } from "./env";
 import { t } from "./i18n";
-import { MultiSelect, RichTextEditor, SearchTable } from "./widgets";
+import { ItemSelector, MultiSelect, RichTextEditor, SearchTable } from "./widgets";
 
 type Root = Page | FrameLocator;
 
@@ -35,6 +35,26 @@ export async function mockKeys(page: Page, keys: Record<string, unknown>) {
             return value === undefined
                 ? route.fulfill({ status: 404, json: { httpStatusCode: 404, status: "ERROR" } })
                 : route.fulfill({ json: value });
+        });
+    }
+}
+
+/**
+ * The page works on its own copy of these dataStore keys: it reads the instance's values until it
+ * writes, and then what it wrote, also after reloading. The instance does not change.
+ */
+export async function isolateKeys(page: Page, keys: string[]) {
+    for (const key of keys) {
+        let written: string | undefined;
+        await page.route(NS_KEY_RE(key), route => {
+            const request = route.request();
+            if (request.method() !== "GET") {
+                written = request.postData() ?? "";
+                return route.fulfill({ status: 200, json: { status: "OK" } });
+            }
+            return written === undefined
+                ? route.fallback()
+                : route.fulfill({ contentType: "application/json", body: written });
         });
     }
 }
@@ -299,29 +319,20 @@ export class SearchPage extends App {
 /** Selector-driven modules: Dossiers, Programs, Data Sets and Indicators. */
 export class DossierPage extends App {
     get selector() {
-        return this.root.locator("#drpBoxServices");
+        return new ItemSelector(this.root);
     }
 
-    get options() {
-        return this.selector.locator("option:not([disabled])");
-    }
-
-    async optionLabels(): Promise<string[]> {
-        return (await this.options.allInnerTexts()).map(text => text.trim());
-    }
-
-    /** Waits until the selector has its options, then until loading has finished. */
+    /** Waits until the selector has its items, then until loading has finished. */
     async loadRoute(route: string) {
         await this.open(route);
-        await expect(this.options.first()).toBeAttached({ timeout: 120_000 });
+        await this.selector.waitForItems();
         await this.waitIdle();
         // Selecting while the module's initial requests are running is a known problem (P2).
         await this.page.waitForLoadState("networkidle");
     }
 
     async select(label: string) {
-        await expect(this.selector.locator("option", { hasText: label }).first()).toBeAttached();
-        await this.selector.selectOption({ label });
+        await this.selector.pick(label);
         await expect(this.title).toHaveText(label);
         await this.waitIdle();
     }
