@@ -129,7 +129,9 @@ Who sees which sections and columns, per screen. Stored in `layoutSettings_<view
 
 ```
 type LayoutView = "search" | "datasets" | "indicators" | "programs"
-type Access = "admin" | "advanced" | "everyone"                              // stored as 0, 1, 2
+type Access = "nobody" | "admin" | "advanced" | "everyone"                   // stored as -1, 0, 1, 2
+type Audience = "admin" | "advanced" | "everyone"                            // the user's level
+isSeenBy(access, audience): boolean
 type LayoutColumn = { key; index: number; translationKey; access: Access }
 type LayoutSection = LayoutColumn & { columns: LayoutColumn[] }
 
@@ -144,7 +146,8 @@ class LayoutPermissions { allowed: Set<string> }                             // 
   canSeeSection(section): boolean
   canSeeColumn(section, column): boolean
 
-// Access granted when: isAdmin || access == "everyone" || (isAdvanced && access == "advanced")
+// Access granted when the user's audience (admin, else advanced, else everyone) sees the access:
+// admins see admin, advanced and everyone; nobody sees "nobody", admins included
 // search:     objectsBasics, objectsDescriptions, groupsBasics, servicesBasics
 // datasets:   sections, categoryCombinations, indicators
 // indicators: formula, numerator, denominator
@@ -534,6 +537,7 @@ Presentation, not use cases:
    - **ICD10:** found by attribute id. Today it only works if that attribute is the last one of the data element.
    - **Short name of data set indicators:** the column is filled. Today it stays empty, as its query does not ask for it.
    - **`advancedUserGroupIds`:** a stored empty list stays empty. Today, on Search and Data Sets, the merge brings back the default group.
+   - **Admins follow the layout:** a section or column unchecked for Admin is hidden from everyone, admins included, and stored as `-1`. In the Angular app admins see everything, so there it shows to admins only, and saving its dialog stores it as `0` again.
    - **Filters with no terms:** a filter like `|` matches everything, not nothing.
    - **Search expression and filter columns:** they start with the raw expression, not today's partly parsed version, which misreads `#{stage.de}`.
 9. **`d2-api` versions:** `src/types/d2-api.ts` imports `@eyeseetea/d2-api/2.40` and `/2.42` with aliases, and `getD2Api` picks one from `system/info`. The installed package already includes both, and no 40.x package is published. The rest of `data/` is typed against 2.42 and only uses what both have.

@@ -12,15 +12,17 @@ import {
     TableHead,
 } from "@dhis2/ui";
 import { InvalidAdvancedUserGroupsError } from "$/domain/usecases/SaveLayoutSettingsUseCase";
-import { LayoutSettings } from "$/domain/entities/LayoutSettings";
+import { Audience, isSeenBy, LayoutSettings } from "$/domain/entities/LayoutSettings";
 import i18n from "$/utils/i18n";
 import { useAppContext } from "$/webapp/contexts/app-context";
 import { getLayoutLabel } from "$/webapp/components/layout-settings/layoutLabels";
 import {
     applyDraft,
+    audiences,
     getDraft,
     isSameDraft,
     LayoutDraft,
+    toggleAudience,
 } from "$/webapp/components/layout-settings/layoutDraft";
 import { IdsSelect, isSameIds } from "$/webapp/components/ids-select/IdsSelect";
 import { useFuture } from "$/webapp/hooks/useFuture";
@@ -60,11 +62,11 @@ export const LayoutSettingsDialog: React.FC<LayoutSettingsDialogProps> = React.m
         setError(undefined);
     };
 
-    const setRow = (key: string, changes: Partial<LayoutDraft[string]>) => {
-        setDraft(prev => ({
-            ...prev,
-            [key]: { advanced: false, everyone: false, ...prev[key], ...changes },
-        }));
+    const toggle = (key: string, audience: Audience, checked: boolean) => {
+        setDraft(prev => {
+            const access = prev[key];
+            return access ? { ...prev, [key]: toggleAudience(access, audience, checked) } : prev;
+        });
     };
 
     const apply = () => {
@@ -116,13 +118,11 @@ export const LayoutSettingsDialog: React.FC<LayoutSettingsDialogProps> = React.m
                             <TableHead>
                                 <DataTableRow>
                                     <DataTableColumnHeader>{""}</DataTableColumnHeader>
-                                    <DataTableColumnHeader>{i18n.t("Admin")}</DataTableColumnHeader>
-                                    <DataTableColumnHeader>
-                                        {i18n.t("Advanced User")}
-                                    </DataTableColumnHeader>
-                                    <DataTableColumnHeader>
-                                        {i18n.t("Normal User")}
-                                    </DataTableColumnHeader>
+                                    {audiences.map(audience => (
+                                        <DataTableColumnHeader key={audience}>
+                                            {getAudienceLabel(audience)}
+                                        </DataTableColumnHeader>
+                                    ))}
                                 </DataTableRow>
                             </TableHead>
                             <TableBody>
@@ -132,7 +132,7 @@ export const LayoutSettingsDialog: React.FC<LayoutSettingsDialogProps> = React.m
                                         rowKey={section.key}
                                         label={getLayoutLabel(section.translationKey)}
                                         draft={draft}
-                                        onChange={setRow}
+                                        onChange={toggle}
                                     />,
                                     ...section.columns.map(column => (
                                         <AccessRow
@@ -140,7 +140,7 @@ export const LayoutSettingsDialog: React.FC<LayoutSettingsDialogProps> = React.m
                                             rowKey={`${section.key}.${column.key}`}
                                             label={getLayoutLabel(column.translationKey)}
                                             draft={draft}
-                                            onChange={setRow}
+                                            onChange={toggle}
                                             child
                                         />
                                     )),
@@ -170,48 +170,47 @@ type AccessRowProps = {
     rowKey: string;
     label: string;
     draft: LayoutDraft;
-    onChange: (key: string, changes: Partial<LayoutDraft[string]>) => void;
+    onChange: (key: string, audience: Audience, checked: boolean) => void;
     child?: boolean;
 };
 
 const AccessRow: React.FC<AccessRowProps> = ({ rowKey, label, draft, onChange, child }) => {
-    const row = draft[rowKey] ?? { advanced: false, everyone: false };
+    const access = draft[rowKey] ?? "admin";
 
     return (
         <DataTableRow>
             <DataTableCell>
                 <span className={child ? css.child : css.section}>{label}</span>
             </DataTableCell>
-            <DataTableCell>
-                <Checkbox checked disabled dense name={`${rowKey}-admin`} />
-            </DataTableCell>
-            <DataTableCell>
-                <Checkbox
-                    dense
-                    label={
-                        <span
-                            className={css.hidden}
-                        >{`${label} - ${i18n.t("Advanced User")}`}</span>
-                    }
-                    name={`${rowKey}-advanced`}
-                    checked={row.advanced}
-                    onChange={({ checked }) => onChange(rowKey, { advanced: checked })}
-                />
-            </DataTableCell>
-            <DataTableCell>
-                <Checkbox
-                    dense
-                    label={
-                        <span className={css.hidden}>{`${label} - ${i18n.t("Normal User")}`}</span>
-                    }
-                    name={`${rowKey}-everyone`}
-                    checked={row.everyone}
-                    onChange={({ checked }) => onChange(rowKey, { everyone: checked })}
-                />
-            </DataTableCell>
+            {audiences.map(audience => (
+                <DataTableCell key={audience}>
+                    <Checkbox
+                        dense
+                        label={
+                            <span className={css.hidden}>
+                                {`${label} - ${getAudienceLabel(audience)}`}
+                            </span>
+                        }
+                        name={`${rowKey}-${audience}`}
+                        checked={isSeenBy(access, audience)}
+                        onChange={({ checked }) => onChange(rowKey, audience, checked)}
+                    />
+                </DataTableCell>
+            ))}
         </DataTableRow>
     );
 };
+
+function getAudienceLabel(audience: Audience): string {
+    switch (audience) {
+        case "admin":
+            return i18n.t("Admin");
+        case "advanced":
+            return i18n.t("Advanced User");
+        case "everyone":
+            return i18n.t("Normal User");
+    }
+}
 
 function getErrorText(error: FieldError | undefined): string | undefined {
     switch (error) {

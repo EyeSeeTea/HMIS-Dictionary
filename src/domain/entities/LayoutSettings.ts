@@ -7,7 +7,15 @@ import { User } from "./User";
 
 export type LayoutView = "search" | "datasets" | "indicators" | "programs";
 
-export type Access = "admin" | "advanced" | "everyone";
+export type Access = "nobody" | "admin" | "advanced" | "everyone";
+
+export const accessLevels: Access[] = ["nobody", "admin", "advanced", "everyone"];
+
+export type Audience = Exclude<Access, "nobody">;
+
+export function isSeenBy(access: Access, audience: Audience): boolean {
+    return accessLevels.indexOf(access) >= accessLevels.indexOf(audience);
+}
 
 export type LayoutColumn = { key: string; index: number; translationKey: string; access: Access };
 
@@ -52,9 +60,9 @@ export class LayoutSettings extends Struct<LayoutSettingsAttrs>() {
     getPermissions(context: AccessContext): LayoutPermissions {
         const isAdmin = context.settings.isAdmin(context.user);
         const isAdvanced = this.isAdvancedUser(context.user);
+        const audience: Audience = isAdmin ? "admin" : isAdvanced ? "advanced" : "everyone";
 
-        const canAccess = (access: Access): boolean =>
-            isAdmin || access === "everyone" || (isAdvanced && access === "advanced");
+        const canAccess = (access: Access): boolean => isSeenBy(access, audience);
 
         const allowed = this.sections.flatMap(section => [
             ...(canAccess(section.access) ? [section.key] : []),

@@ -184,7 +184,7 @@ Language tests set the real `keyUiLocale` user setting on a test user `[W]`, so 
 - [x] Settings button is visible
 - [x] On Search the button is inside the Select Columns panel, and on the others it is in the page header
 - [x] Dialog lists sections with their columns, translated
-- [x] Dialog shows the stored access for each row, with the admin column always checked and disabled
+- [x] Dialog shows the stored access for each row, with the admin column editable
 - [x] Restore is disabled with no changes, and undoes the pending changes
 - [x] Close discards the pending changes, and there is no X button
 - [x] Apply saves to `layoutSettings_<view>` and reloads `[W]`
@@ -192,12 +192,14 @@ Language tests set the real `keyUiLocale` user setting on a test user `[W]`, so 
 - [x] Advanced groups: shown by name, and a stored group missing on the instance by its id `[M]`
 - [x] Advanced groups: an unknown group shows the group error, with no write; removing it clears the error `[M]`
 - [x] Advanced groups: a valid group, chosen by name, is saved `[W]`
+- [x] Unchecking Admin unchecks the other users and saves the row as `-1` `[W]`
 - [x] With no stored settings, the module displays with its default access `[M]`
 - [x] Stored settings missing a newer column still show it, on Search and Data Sets `[M]`
 
 **Access applied**
 
 - [x] Stored settings on 8098 give the full-access user every Search column
+- [x] A column stored as `-1` is hidden from the full-access user too `[M]`
 
 ### 4. Search
 

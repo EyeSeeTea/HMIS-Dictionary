@@ -59,7 +59,7 @@ Permissions: `canManage` (admin, or no admin group configured) guards the Admin 
 | `HtmlContent`          | Dossiers, Programs                        | Sanitized HTML (descriptions)                                                                                            |
 | `VisualizationLink`    | Search, Programs                          | Icon, calls `SaveIndicatorVisualization`, opens the Data Visualizer in a new tab                                         |
 | `ExportButton`         | Search, Programs                          | Runs an Excel writer (`exceljs`) over data already on screen                                                             |
-| `LayoutSettingsDialog` | Search, Data Sets, Programs, Indicators   | Sections and columns with access per row, advanced groups field, restore / apply. Only for `isAdmin`                     |
+| `LayoutSettingsDialog` | Search, Data Sets, Programs, Indicators   | Sections and columns with access per row (Admin too), advanced groups field, restore / apply. Only for `isAdmin`         |
 | `useLayoutPermissions` | same four                                 | `GetLayoutSettings(view)` then `getPermissions(context)`                                                                 |
 | `ProgressBar`          | Search, Programs, Data Sets               | For `onProgress` / `onStep` callbacks of the describe use cases                                                          |
 

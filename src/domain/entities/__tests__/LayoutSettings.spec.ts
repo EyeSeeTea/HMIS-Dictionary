@@ -41,6 +41,33 @@ describe("LayoutSettings", () => {
         expect(of(admin).canSeeColumn("objectsBasics", "id")).toBe(true);
     });
 
+    it("nobody access hides from admins", () => {
+        const layout = LayoutSettings.create({
+            view: "programs",
+            advancedUserGroupIds: ["LjRqO9XzQPs"],
+            sections: [
+                { key: "rules", index: 0, translationKey: "", access: "nobody", columns: [] },
+                {
+                    key: "stages",
+                    index: 1,
+                    translationKey: "",
+                    access: "everyone",
+                    columns: [
+                        { key: "name", index: 0, translationKey: "", access: "nobody" },
+                        { key: "valueType", index: 1, translationKey: "", access: "admin" },
+                    ],
+                },
+            ],
+        });
+        const of = (user: typeof plain) => layout.getPermissions({ user, settings });
+
+        for (const user of [admin, advanced, plain]) {
+            expect(of(user).canSeeSection("rules")).toBe(false);
+            expect(of(user).canSeeColumn("stages", "name")).toBe(false);
+        }
+        expect(of(admin).canSeeColumn("stages", "valueType")).toBe(true);
+    });
+
     it("merging keeps what is stored and adds what is missing, on any screen", () => {
         const defaults = LayoutSettings.defaults("indicators", "LjRqO9XzQPs");
         const formula = assertValue(defaults.sections[0]);
