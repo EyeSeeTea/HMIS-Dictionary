@@ -22,6 +22,7 @@ export type ItemSelectorProps = {
 type Option = { value: Id; label: string };
 
 const labelId = "item-selector-label";
+const name = "item-selector";
 
 /**
  * A list sorted by name, with a counter. Typing finds the items with all the words typed, in any
@@ -54,15 +55,21 @@ export const ItemSelector: React.FC<ItemSelectorProps> = React.memo(props => {
         onChange((typeof option === "string" ? option : option.value) || undefined);
     };
 
-    // The DHIS2 select chooses the highlighted item on Escape, and fails on Escape and Enter when no
-    // item matches. So Escape closes the list here, by mounting the select again, with the focus.
+    // Keys pressed in the filter, so with the list open, that the DHIS2 select gets wrong:
+    // - Escape chooses the highlighted item. Here it closes the list, by mounting the select again,
+    //   with the focus.
+    // - Enter and Alt+Arrow read the highlighted item, and fail when there is none: when nothing
+    //   matches, or when typing keeps the same first item, as the highlight then stays where it was,
+    //   maybe past the end of the list. Here they do nothing then.
     const [closings, setClosings] = React.useState(0);
     const handleKeys = (event: React.KeyboardEvent) => {
+        if (!(event.target instanceof HTMLInputElement)) return;
+
         if (event.key === "Escape") {
             event.stopPropagation();
             setFilter("");
             setClosings(count => count + 1);
-        } else if (event.key === "Enter" && shown.length === 0) {
+        } else if (readsHighlightedOption(event) && !hasHighlightedOption()) {
             event.stopPropagation();
         }
     };
@@ -76,7 +83,7 @@ export const ItemSelector: React.FC<ItemSelectorProps> = React.memo(props => {
                 <SimpleSingleSelect
                     key={closings}
                     autoFocus={closings > 0}
-                    name="item-selector"
+                    name={name}
                     labelledBy={labelId}
                     placeholder={label}
                     options={shown}
@@ -96,3 +103,13 @@ export const ItemSelector: React.FC<ItemSelectorProps> = React.memo(props => {
         </div>
     );
 });
+
+function readsHighlightedOption(event: React.KeyboardEvent): boolean {
+    const arrow = event.key === "ArrowUp" || event.key === "ArrowDown";
+    return event.key === "Enter" || (event.altKey && arrow);
+}
+
+function hasHighlightedOption(): boolean {
+    const list = document.getElementById(`${name}-listbox`);
+    return Boolean(list?.querySelector('[role="option"][aria-selected="true"]'));
+}

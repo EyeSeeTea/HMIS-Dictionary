@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { Id, NamedRef } from "$/domain/entities/Ref";
 import { Maybe } from "$/utils/ts-utils";
@@ -8,6 +8,12 @@ const items: NamedRef[] = [
     { id: "sam", name: "Total admissions of SAM" },
     { id: "mam", name: "Admissions MAM" },
     { id: "cafe", name: "Café clinic" },
+];
+
+/** Names that start with the same word, so typing more keeps the same first item. */
+const alphaItems: NamedRef[] = [
+    ...[1, 2, 3, 4, 5].map(n => ({ id: `alpha${n}`, name: `Alpha ${n}` })),
+    { id: "other", name: "Other" },
 ];
 
 describe("ItemSelector", () => {
@@ -90,6 +96,46 @@ describe("ItemSelector", () => {
         expect(errors).toEqual([]);
     });
 
+    it("ignores Alt+ArrowDown when no item matches", () => {
+        const errors = collectWindowErrors();
+        renderSelector({ selectedId: undefined });
+        openList();
+        typeInFilter("measles");
+
+        pressInFilter("ArrowDown", { altKey: true });
+
+        expect(screen.getByText("No match found")).toBeInTheDocument();
+        expect(errors).toEqual([]);
+    });
+
+    it("ignores Enter when typing leaves the highlighted item out of the list", () => {
+        const errors = collectWindowErrors();
+        const onChange = vi.fn();
+        renderSelector({ selectedId: undefined, onChange, items: alphaItems });
+        openList();
+        typeInFilter("alpha");
+        for (let i = 0; i < 4; i++) pressInFilter("ArrowDown");
+        typeInFilter("alpha 1");
+
+        pressInFilter("Enter");
+
+        verifyOptions(["Alpha 1"]);
+        expect(onChange).not.toHaveBeenCalled();
+        expect(errors).toEqual([]);
+    });
+
+    it("opens with Enter after being closed with a filter that matches nothing", async () => {
+        renderSelector({ selectedId: undefined });
+        openList();
+        typeInFilter("measles");
+        pressInFilter("Tab");
+        await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+
+        fireEvent.keyDown(getSelector(), { key: "Enter" });
+
+        expect(await screen.findByText("No match found")).toBeInTheDocument();
+    });
+
     it("shows the name of the selected item", () => {
         renderSelector({ selectedId: "cafe" });
 
@@ -103,11 +149,15 @@ describe("ItemSelector", () => {
     });
 });
 
-function renderSelector(options: { selectedId: Maybe<Id>; onChange?: (id: Maybe<Id>) => void }) {
+function renderSelector(options: {
+    selectedId: Maybe<Id>;
+    onChange?: (id: Maybe<Id>) => void;
+    items?: NamedRef[];
+}) {
     render(
         <ItemSelector
             label="Select an item"
-            items={items}
+            items={options.items ?? items}
             selectedId={options.selectedId}
             onChange={options.onChange ?? vi.fn()}
         />
@@ -135,8 +185,8 @@ function typeInFilter(text: string) {
     fireEvent.change(screen.getByPlaceholderText("Type to filter"), { target: { value: text } });
 }
 
-function pressInFilter(key: string) {
-    fireEvent.keyDown(screen.getByPlaceholderText("Type to filter"), { key });
+function pressInFilter(key: string, modifiers: { altKey?: boolean } = {}) {
+    fireEvent.keyDown(screen.getByPlaceholderText("Type to filter"), { key, ...modifiers });
 }
 
 function chooseOption(name: string) {

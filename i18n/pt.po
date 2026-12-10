@@ -5,7 +5,7 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1)\n"
-"POT-Creation-Date: 2026-12-03T08:43:57.124Z\n"
+"POT-Creation-Date: 2026-12-10T10:02:18.274Z\n"
 "PO-Revision-Date: 2026-11-05T19:43:47.436Z\n"
 "Language: pt\n"
 
@@ -228,15 +228,6 @@ msgstr "Configurações"
 msgid "User groups whose users are Advanced Users"
 msgstr "Grupos de utilizadores cujos utilizadores são Utilizadores Avançados"
 
-msgid "Admin"
-msgstr "Admin"
-
-msgid "Advanced User"
-msgstr "Usuário avançado"
-
-msgid "Normal User"
-msgstr "Usuário normal"
-
 msgid "Close"
 msgstr "Fechar"
 
@@ -245,6 +236,15 @@ msgstr "Restaurar alterações"
 
 msgid "Apply changes"
 msgstr "Aplicar alterações"
+
+msgid "Admin"
+msgstr "Admin"
+
+msgid "Advanced User"
+msgstr "Usuário avançado"
+
+msgid "Normal User"
+msgstr "Usuário normal"
 
 msgid "All UID's must be a valid userGroup"
 msgstr "Todos os UID devem ser grupos de usuários válidos"

@@ -283,5 +283,23 @@ test.describe("3. Layout settings and access levels", () => {
             await expect(search.columnCheckbox(t("object_id"))).toBeVisible();
             await expect(search.columnCheckbox(t("object_code"))).toBeHidden();
         });
+
+        test("A section stored as -1 hides its columns from the full-access user too", async ({
+            page,
+            search,
+            api,
+        }) => {
+            const stored = await api.getKey<any>("layoutSettings_search");
+            const hidden = structuredClone(stored);
+            hidden.accesses.objectsDescriptions.access = -1;
+            await mockKeys(page, { layoutSettings_search: hidden });
+
+            await search.load();
+            await search.openColumns();
+
+            await expect(search.columnCheckbox(t("object_name"))).toBeVisible();
+            await expect(search.columnCheckbox(t("object_description"))).toBeHidden();
+            expect(await search.table.headers()).not.toContain(t("object_description"));
+        });
     });
 });

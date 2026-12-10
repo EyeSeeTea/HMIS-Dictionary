@@ -200,6 +200,7 @@ Language tests set the real `keyUiLocale` user setting on a test user `[W]`, so 
 
 - [x] Stored settings on 8098 give the full-access user every Search column
 - [x] A column stored as `-1` is hidden from the full-access user too `[M]`
+- [x] A section stored as `-1` hides its columns from the full-access user too `[M]`
 
 ### 4. Search
 
