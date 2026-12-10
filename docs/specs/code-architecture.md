@@ -316,7 +316,7 @@ class SearchFilter { global: string; columns: Partial<Record<SearchColumn, strin
   highlightTerms(column): string[]
 
 // hard-coded attributes: health service pG4YeQyynJh on data sets, ICD10 zC3TBJnSxar on data elements
-// indicator groups take the health service from attributeValues[0], see decision 3
+// data sets, programs and indicator groups take the health service from the attribute chosen in Admin, see decision 3
 ```
 
 ## Data sets (`datasets`)
@@ -518,7 +518,7 @@ Presentation, not use cases:
 
 1. **Admin rule:** match the admin group by name (`me.userGroups[name] == setup_userGroup.value`), as the app does today, even though the id is also stored. This replaces the skeleton's `User.isAdmin` (the `ALL` authority).
 2. **Layout defaults:** stored settings always merge over the defaults, on all four screens. Today only search and datasets merge, so new columns do not reach indicators and programs.
-3. **Health service lookup:** keep the three variants for now, as they can return different health services, and unify them later: search on data sets (attribute `pG4YeQyynJh`), search on indicator groups (`attributeValues[0]`), and dossiers (regex on any attribute).
+3. **Health service lookup:** Search uses the attribute chosen in Admin (`pG4YeQyynJh` by default) on data sets, programs and indicator groups. Dossiers still matches any attribute of data sets and indicator groups.
 4. **References in the Indicators formula text:** `C{id}` shows the value of the constant, read from the API, and `N{}` and `A{}` show the name; the id if unknown. Before, only the two MSF constants `m70zf14qLvm` (0) and `qRquxuP5Zow` (1) were handled, and the others added no name, shifting the following ones and showing wrong text. Today they add no name and shift the following ones, showing wrong text.
 5. **Translated names:** keep what each query reads today, even if untranslated: `name` and `description` on the Indicators screen and its formula references, `description` on data set indicators, `name` on program rules, rule variables and their references, and program indicator groups in Search. Hence one indicator query per screen, filling the same attributes. Comparisons use untranslated names too: the admin group and the links from the Indicators screen, which send `name` and filter on `displayName`, so outside English they may not match. One exception: stage names are always translated, including in `Indicator.stageNames`.
 6. **Known bugs:** everything under "Problems found" and "Known bugs" in `e2e.md` was kept during the migration, unless listed in decision 8. Once the e2e suite matched the baseline, the problems found (P1-P12) were fixed. The "Known bugs" are left for a follow-up PR. Those the model reproduced on purpose until then:
@@ -537,6 +537,7 @@ Presentation, not use cases:
    - **ICD10:** found by attribute id. Today it only works if that attribute is the last one of the data element.
    - **Short name of data set indicators:** the column is filled. Today it stays empty, as its query does not ask for it.
    - **`advancedUserGroupIds`:** a stored empty list stays empty. Today, on Search and Data Sets, the merge brings back the default group.
+   - **Services of indicator groups:** Search reads them from the attribute chosen in Admin, as for data sets and programs. Before, it read the group's first attribute, which only worked while indicator groups had a single attribute.
    - **Admins follow the layout:** a section or column unchecked for Admin is hidden from everyone, admins included, and stored as `-1`. In the Angular app admins see everything, so there it shows to admins only, and saving its dialog stores it as `0` again.
    - **Filters with no terms:** a filter like `|` matches everything, not nothing.
    - **Search expression and filter columns:** they start with the raw expression, not today's partly parsed version, which misreads `#{stage.de}`.

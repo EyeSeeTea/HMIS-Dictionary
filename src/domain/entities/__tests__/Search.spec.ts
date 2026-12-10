@@ -111,7 +111,10 @@ const sources: SearchSources = {
                     id: "ig1",
                     name: "Group",
                     code: "IG1",
-                    attributeValues: [{ attributeId: "anyAttribute", value: "ING_CD1" }],
+                    attributeValues: [
+                        { attributeId: "other", value: "ING_CD2" },
+                        { attributeId: SERVICE_ATTRIBUTE, value: "ING_CD1" },
+                    ],
                 },
             ],
         },
@@ -227,7 +230,7 @@ describe("SearchCatalog", () => {
         expect(row("trackerDe").columns.service_name).toBe("Surgery");
     });
 
-    it("finds health services on indicator groups from the first attribute", () => {
+    it("finds health services on indicator groups by attribute id", () => {
         expect(row("ind1").columns.service_name).toBe("Surgery");
     });
 

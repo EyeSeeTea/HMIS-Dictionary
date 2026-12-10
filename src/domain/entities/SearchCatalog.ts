@@ -173,10 +173,10 @@ export class SearchCatalog extends Struct<SearchCatalogAttrs>() {
                     numerator: IndicatorFormula.create({ expression: source.numerator }),
                     denominator: IndicatorFormula.create({ expression: source.denominator }),
                     groups: source.groups.map(toGroup),
-                    healthServices: uniqueById(
-                        source.groups.flatMap(group =>
-                            findServices(group.attributeValues[0]?.value ?? "", servicesByKey)
-                        )
+                    healthServices: getHealthServices(
+                        source.groups,
+                        healthServiceAttribute,
+                        servicesByKey
                     ),
                 })
             );
@@ -289,12 +289,7 @@ function getGroupId(group: SearchGroup): Id {
     return group.id;
 }
 
-/**
- * Decision 3: health services by the attribute chosen in Admin, on data sets and programs.
- * Indicator groups use their first attribute instead.
- * Note: This looks like a bad implementation that worked because OCBA had only 1 attribute for indicator groups,
- * not an intended distinction.
- */
+/** Decision 3: health services by the attribute chosen in Admin, on data sets, programs and indicator groups. */
 function attributeValue(attributeValues: AttributeValue[], attributeId: Maybe<Id>): string {
     if (!attributeId) return "";
     return attributeValues.find(value => value.attributeId === attributeId)?.value ?? "";
