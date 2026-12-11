@@ -23,10 +23,10 @@ export const HighlightedText: React.FC<{ text: string; terms: string[] }> = Reac
     }
 );
 
-export type TextPart = { text: string; match: boolean };
+type TextPart = { text: string; match: boolean };
 
 /** The matches are found without accents ("e" matches "é") and the text keeps its own. */
-export function splitByTerms(text: string, terms: string[]): TextPart[] {
+function splitByTerms(text: string, terms: string[]): TextPart[] {
     const usable = terms.filter(Boolean);
     if (usable.length === 0 || !text) return [{ text, match: false }];
 
