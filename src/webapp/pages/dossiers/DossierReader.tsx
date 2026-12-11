@@ -56,7 +56,11 @@ export const DossierReader: React.FC<DossierReaderProps> = React.memo(props => {
     }, [data, onCounts]);
 
     const isLoading = text?.type === "loading" || content?.type === "loading";
-    React.useEffect(() => onLoadingChange(isLoading), [isLoading, onLoadingChange]);
+    React.useEffect(() => {
+        onLoadingChange(isLoading);
+        // Opening the editor removes the reader, maybe before it finishes loading
+        return () => onLoadingChange(false);
+    }, [isLoading, onLoadingChange]);
 
     const toc: TocItem[] = [
         { id: descriptionAnchor, label: t.dos_Description_of_Service() },

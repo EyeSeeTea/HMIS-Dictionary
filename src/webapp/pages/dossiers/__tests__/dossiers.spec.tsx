@@ -12,11 +12,14 @@ import {
     Translation,
 } from "$/domain/entities/HealthServiceTranslations";
 import { Locale } from "$/domain/entities/Shared";
+import { User } from "$/domain/entities/User";
+import { createUser } from "$/domain/entities/__tests__/userFixtures";
 import { HealthServiceTextRepository } from "$/domain/repositories/HealthServiceTextRepository";
 import { getReactComponent } from "$/utils/tests";
 import { toSupportedLocale } from "$/webapp/utils/locale";
 import { DossierEditor } from "$/webapp/pages/dossiers/DossierEditor";
 import { DossierReader } from "$/webapp/pages/dossiers/DossierReader";
+import { DossiersPage } from "$/webapp/pages/dossiers/DossiersPage";
 
 type Dossier = {
     description: string;
@@ -46,6 +49,19 @@ describe("toSupportedLocale", () => {
         expect(toSupportedLocale("ar-EG")).toBe("ar");
         expect(toSupportedLocale("ru")).toBe("en");
         expect(toSupportedLocale(undefined)).toBe("en");
+    });
+});
+
+describe("DossiersPage", () => {
+    it("stops announcing a load when the editor opens before the dossier is loaded", async () => {
+        renderPage(givenADossierThatNeverFinishesLoading(), { user: anAdmin() });
+        await chooseService("Service AB");
+        verifyLoadingIsAnnounced();
+
+        await clickOnEdit();
+
+        await waitUntilEditable("<p>Original</p>");
+        verifyLoadingIsNotAnnounced();
     });
 });
 
@@ -188,6 +204,22 @@ function givenADossier(dossier: Partial<Dossier> = {}): CompositionRoot {
     });
 }
 
+function givenADossierThatNeverFinishesLoading(): CompositionRoot {
+    const repositories = getTestRepositories();
+
+    return getTestCompositionRoot({
+        healthServiceRepository: {
+            ...repositories.healthServiceRepository,
+            getHealthServices: () => success([service]),
+        },
+        healthServiceTextRepository: textRepository({ getText: () => success("<p>Original</p>") }),
+        dossierRepository: {
+            ...repositories.dossierRepository,
+            getDataSets: () => Future.fromComputation(() => () => {}),
+        },
+    });
+}
+
 function givenAnEditableDescription(descriptions: Partial<Record<Locale, string>>) {
     const textRepositoryMock = imock<HealthServiceTextRepository>();
     when(textRepositoryMock.getText(anything(), anything())).thenCall(
@@ -250,6 +282,28 @@ function renderReader(compositionRoot: CompositionRoot, { canEdit }: { canEdit: 
         </MemoryRouter>,
         { compositionRoot }
     );
+}
+
+function anAdmin() {
+    return createUser({ userGroups: [{ id: "adminGroupId", name: "Admins" }] });
+}
+
+function renderPage(compositionRoot: CompositionRoot, { user }: { user: User }) {
+    getReactComponent(
+        <MemoryRouter initialEntries={["/dossiers"]}>
+            <DossiersPage />
+        </MemoryRouter>,
+        { compositionRoot, currentUser: user }
+    );
+}
+
+async function chooseService(name: string) {
+    const option = await screen.findByRole<HTMLOptionElement>("option", { name });
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: option.value } });
+}
+
+async function clickOnEdit() {
+    fireEvent.click(await screen.findByRole("button", { name: /Edit/ }));
 }
 
 function renderEditor(compositionRoot: CompositionRoot) {
@@ -332,6 +386,14 @@ function verifyNoUnsavedChanges() {
 
 function verifyUnsavedChanges() {
     expect(getSaveButton()).toHaveAttribute("data-state", "dirty");
+}
+
+function verifyLoadingIsAnnounced() {
+    expect(screen.getByRole("status")).toHaveTextContent("Loading...");
+}
+
+function verifyLoadingIsNotAnnounced() {
+    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
 }
 
 async function verifyDescriptionIsSaved() {
