@@ -12,13 +12,14 @@ import { describe, expect, it } from "vitest";
 import { CompositionRoot } from "$/CompositionRoot";
 import { getTestCompositionRoot } from "$/tests/getTestCompositionRoot";
 import { Future } from "$/domain/entities/generic/Future";
-import { LayoutSettings } from "$/domain/entities/LayoutSettings";
+import { Access, LayoutSettings } from "$/domain/entities/LayoutSettings";
 import { LayoutSettingsRepository } from "$/domain/repositories/LayoutSettingsRepository";
 import { Id, NamedRef } from "$/domain/entities/Ref";
 import { getReactComponent } from "$/utils/tests";
 import { LayoutSettingsDialog } from "$/webapp/components/layout-settings/LayoutSettingsDialog";
 
 const unknownGroupWarning = "All UID's must be a valid userGroup";
+const basicsRow = "Data Elements or Indicators - Basics";
 
 describe("LayoutSettingsDialog", () => {
     it("lists sections and their columns with the stored groups, by name", async () => {
@@ -75,6 +76,31 @@ describe("LayoutSettingsDialog", () => {
         removeGroup("LjRqO9XzQPs (not found)");
 
         verifyNoWarning(unknownGroupWarning);
+    });
+
+    it("hides a row from everyone, admins included, when Admin is unchecked", async () => {
+        const { compositionRoot, layouts } = givenUserGroups([
+            { id: "LjRqO9XzQPs", name: "Group" },
+        ]);
+        const { onApplied } = renderDialog(compositionRoot, { storedGroup: "LjRqO9XzQPs" });
+        await verifySelectedGroups(["Group"]);
+
+        toggleAccess(basicsRow, "Admin");
+
+        verifyChecked(basicsRow, { admin: false, advanced: false, normal: false });
+        applyChanges();
+        await verifyChangesApplied(onApplied);
+        verifySavedAccess(layouts, "objectsBasics", "nobody");
+    });
+
+    it("checks Admin and Advanced User when Normal User is checked", async () => {
+        const { compositionRoot } = givenUserGroups([]);
+        renderDialog(compositionRoot, { storedGroup: "LjRqO9XzQPs" });
+        toggleAccess(basicsRow, "Admin");
+
+        toggleAccess(basicsRow, "Normal User");
+
+        verifyChecked(basicsRow, { admin: true, advanced: true, normal: true });
     });
 
     it("saves the chosen groups and applies the changes", async () => {
@@ -140,6 +166,14 @@ function removeGroup(name: string) {
     fireEvent.click(remove);
 }
 
+function toggleAccess(row: string, audience: string) {
+    fireEvent.click(getAccessCheckbox(row, audience));
+}
+
+function getAccessCheckbox(row: string, audience: string) {
+    return screen.getByRole<HTMLInputElement>("checkbox", { name: `${row} - ${audience}` });
+}
+
 function applyChanges() {
     fireEvent.click(screen.getByRole("button", { name: "Apply changes" }));
 }
@@ -188,6 +222,23 @@ async function verifyChangesApplied(onApplied: () => void) {
 
 function verifyNothingSaved(layouts: LayoutSettingsRepository) {
     verify(layouts.save(anything())).never();
+}
+
+function verifyChecked(
+    row: string,
+    expected: { admin: boolean; advanced: boolean; normal: boolean }
+) {
+    expect({
+        admin: getAccessCheckbox(row, "Admin").checked,
+        advanced: getAccessCheckbox(row, "Advanced User").checked,
+        normal: getAccessCheckbox(row, "Normal User").checked,
+    }).toEqual(expected);
+}
+
+function verifySavedAccess(layouts: LayoutSettingsRepository, sectionKey: string, access: Access) {
+    verify(layouts.save(anything())).once();
+    const saved = capture(layouts.save).first()[0];
+    expect(saved.sections.find(section => section.key === sectionKey)?.access).toBe(access);
 }
 
 function verifySavedGroups(layouts: LayoutSettingsRepository, ids: Id[]) {

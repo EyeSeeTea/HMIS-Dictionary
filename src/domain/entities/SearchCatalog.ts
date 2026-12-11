@@ -99,7 +99,7 @@ export type SearchProgramIndicatorSource = NamedRef & {
     programName: string;
 };
 
-export type SearchProgramSource = SearchGroup & { dataElementIds: Id[] };
+export type SearchProgramSource = SearchGroupSource & { dataElementIds: Id[] };
 
 export type SearchSources = {
     dataElements: SearchDataElementSource[];
@@ -143,6 +143,8 @@ export class SearchCatalog extends Struct<SearchCatalogAttrs>() {
                 const elementPrograms = programs.filter(program =>
                     program.dataElementIds.includes(source.id)
                 );
+                // Aggregate elements belong to data sets, and tracker ones to programs
+                const groups = source.domain === "tracker" ? elementPrograms : dataSets;
 
                 return {
                     type: "dataElement",
@@ -150,20 +152,13 @@ export class SearchCatalog extends Struct<SearchCatalogAttrs>() {
                     domain: source.domain,
                     shortName: source.shortName,
                     icd10: attributeValue(source.attributeValues, icd10Attribute),
-                    // Aggregate elements belong to data sets, and tracker ones to programs
-                    groups:
-                        source.domain === "tracker"
-                            ? elementPrograms.map(toGroup)
-                            : dataSets.map(toGroup),
+                    groups: groups.map(toGroup),
                     dataElementGroupNames: source.groupNames,
                     programNames: elementPrograms.map(program => program.name),
-                    healthServices: uniqueById(
-                        dataSets.flatMap(dataSet =>
-                            findServices(
-                                attributeValue(dataSet.attributeValues, healthServiceAttribute),
-                                servicesByKey
-                            )
-                        )
+                    healthServices: getHealthServices(
+                        groups,
+                        healthServiceAttribute,
+                        servicesByKey
                     ),
                 };
             });
@@ -178,10 +173,10 @@ export class SearchCatalog extends Struct<SearchCatalogAttrs>() {
                     numerator: IndicatorFormula.create({ expression: source.numerator }),
                     denominator: IndicatorFormula.create({ expression: source.denominator }),
                     groups: source.groups.map(toGroup),
-                    healthServices: uniqueById(
-                        source.groups.flatMap(group =>
-                            findServices(group.attributeValues[0]?.value ?? "", servicesByKey)
-                        )
+                    healthServices: getHealthServices(
+                        source.groups,
+                        healthServiceAttribute,
+                        servicesByKey
                     ),
                 })
             );
@@ -294,7 +289,7 @@ function getGroupId(group: SearchGroup): Id {
     return group.id;
 }
 
-/** Decision 3: health services by attribute id on data sets, and the first attribute on indicator groups. */
+/** Decision 3: health services by the attribute chosen in Admin, on data sets, programs and indicator groups. */
 function attributeValue(attributeValues: AttributeValue[], attributeId: Maybe<Id>): string {
     if (!attributeId) return "";
     return attributeValues.find(value => value.attributeId === attributeId)?.value ?? "";
@@ -302,6 +297,21 @@ function attributeValue(attributeValues: AttributeValue[], attributeId: Maybe<Id
 
 function findServices(value: string, servicesByKey: Map<string, HealthService>): HealthService[] {
     return HealthService.keysFromAttributeValue(value).flatMap(key => servicesByKey.get(key) ?? []);
+}
+
+function getHealthServices(
+    groups: SearchGroupSource[],
+    healthServiceAttribute: Maybe<Id>,
+    servicesByKey: Map<string, HealthService>
+): HealthService[] {
+    return uniqueById(
+        groups.flatMap(group =>
+            findServices(
+                attributeValue(group.attributeValues, healthServiceAttribute),
+                servicesByKey
+            )
+        )
+    );
 }
 
 function uniqueById<T extends { id: Id }>(items: T[]): T[] {

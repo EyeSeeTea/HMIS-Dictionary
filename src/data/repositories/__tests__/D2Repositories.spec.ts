@@ -2,7 +2,11 @@ import { anything, capture, fnmock, instance, when } from "@johanblumenberg/ts-m
 import { describe, expect, it } from "vitest";
 import { AppSettingsD2Repository } from "$/data/repositories/AppSettingsD2Repository";
 import { D2DataElement, toDataSet } from "$/data/repositories/DataSetD2Repository";
-import { fromStored, toStored } from "$/data/repositories/LayoutSettingsD2Repository";
+import {
+    fromStored,
+    StoredLayoutSettings,
+    toStored,
+} from "$/data/repositories/LayoutSettingsD2Repository";
 import { D2StageDataElement, toProgramStage } from "$/data/repositories/ProgramD2Repository";
 import { HealthServiceTextD2Repository } from "$/data/repositories/HealthServiceTextD2Repository";
 import { toOptionSet } from "$/data/repositories/d2-mappers";
@@ -108,16 +112,53 @@ describe("AppSettingsD2Repository", () => {
 });
 
 describe("Layout settings mapping", () => {
-    it("keeps the stored format, with access as 0, 1 and 2", () => {
-        const stored = toStored(LayoutSettings.defaults("indicators", "LjRqO9XzQPs"));
-
-        expect(stored.advancedUserGroups).toEqual(["LjRqO9XzQPs"]);
-        expect(stored.accesses?.["formula"]).toEqual({
-            index: 0,
-            translationKey: "dos_FormulaOfIndicator",
-            access: 2,
+    it("keeps the stored format, with access as -1, 0, 1 and 2", () => {
+        const layout = LayoutSettings.create({
+            view: "indicators",
+            advancedUserGroupIds: ["LjRqO9XzQPs"],
+            sections: [
+                {
+                    key: "formula",
+                    index: 0,
+                    translationKey: "dos_FormulaOfIndicator",
+                    access: "everyone",
+                    columns: [],
+                },
+                {
+                    key: "numerator",
+                    index: 1,
+                    translationKey: "dos_NumeratorIndicator",
+                    access: "advanced",
+                    columns: [
+                        { key: "type", index: 0, translationKey: "dos_Type", access: "admin" },
+                        {
+                            key: "name",
+                            index: 1,
+                            translationKey: "dos_NameIndicator",
+                            access: "nobody",
+                        },
+                    ],
+                },
+            ],
         });
-        expect(stored.accesses?.["numerator"]?.columns?.["type"]?.access).toBe(0);
+
+        const stored = toStored(layout);
+
+        expect(stored).toEqual({
+            advancedUserGroups: ["LjRqO9XzQPs"],
+            accesses: {
+                formula: { index: 0, translationKey: "dos_FormulaOfIndicator", access: 2 },
+                numerator: {
+                    index: 1,
+                    translationKey: "dos_NumeratorIndicator",
+                    access: 1,
+                    columns: {
+                        type: { index: 0, translationKey: "dos_Type", access: 0 },
+                        name: { index: 1, translationKey: "dos_NameIndicator", access: -1 },
+                    },
+                },
+            },
+        });
     });
 
     it("reads back what it writes", () => {
@@ -125,6 +166,20 @@ describe("Layout settings mapping", () => {
         const read = fromStored("programs", toStored(defaults));
 
         expect(read.sections).toEqual(defaults.sections);
+    });
+
+    it("reads -1 as nobody", () => {
+        const stored = givenStoredFormula(-1);
+
+        const read = fromStored("indicators", stored);
+
+        expect(read.sections[0]?.access).toBe("nobody");
+    });
+
+    it("reads an unknown access as admin only", () => {
+        const read = fromStored("indicators", givenStoredFormula(7));
+
+        expect(read.sections[0]?.access).toBe("admin");
     });
 });
 
@@ -291,6 +346,11 @@ function givenStoredSettings(keys: Record<string, unknown>) {
         save: instance(save),
     });
     return { save, repository: new AppSettingsD2Repository(api) };
+}
+
+function givenStoredFormula(access: number): StoredLayoutSettings {
+    const formula = { index: 0, translationKey: "dos_FormulaOfIndicator", access };
+    return { advancedUserGroups: [], accesses: { formula } } as StoredLayoutSettings;
 }
 
 const dataSetElement = (id: string): D2DataElement => ({

@@ -8,7 +8,7 @@ import { CategoryCombo, DataSet, DataSetElement, DataSetSection } from "$/domain
 import { Future } from "$/domain/entities/generic/Future";
 import { LayoutSection, LayoutSettings } from "$/domain/entities/LayoutSettings";
 import { LayoutSettingsRepository } from "$/domain/repositories/LayoutSettingsRepository";
-import { getReactComponent } from "$/utils/tests";
+import { getReactComponent, selectItem } from "$/utils/tests";
 import { DataSetsPage } from "$/webapp/pages/datasets/DataSetsPage";
 
 describe("Data Sets", () => {
@@ -73,6 +73,24 @@ describe("Data Sets", () => {
             ["Sex", "FemaleMale"],
         ]);
         verifyRowsSpannedBy("Age and sex", 2);
+    });
+
+    it("prints only the category combination columns left in the print selection", async () => {
+        const combo = givenACategoryCombo("Age and sex", [
+            { name: "Age", items: ["<5", ">=5"] },
+            { name: "Sex", items: ["Female", "Male"] },
+        ]);
+        const element = givenADataElement("Malaria cases", { categoryCombo: combo });
+
+        await openDataSet({ sections: [givenASection("Cases", [element])], combos: [combo] });
+        leaveColumnOutOfPrint("Items");
+
+        verifyCategoryRows([
+            ["Age and sex", "Age", "<5>=5"],
+            ["Sex", "FemaleMale"],
+        ]);
+        verifyPrintedCategoryColumns(["Category Combination", "Categories"]);
+        verifyPrintedCategoryRows([["Age and sex", "Age"], ["Sex"]]);
     });
 });
 
@@ -197,9 +215,13 @@ async function chooseDataSet(options: DataSetOptions) {
         }
     );
 
-    await screen.findByRole("option", { name: dataSet.name });
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: dataSet.id } });
+    await selectItem(dataSet.name);
     await screen.findByRole("heading", { level: 1, name: dataSet.name });
+}
+
+function leaveColumnOutOfPrint(column: string) {
+    fireEvent.click(screen.getByRole("button", { name: /Print selection/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: column }));
 }
 
 function getSection(name: string) {
@@ -245,6 +267,26 @@ function verifyCategoryRows(rows: string[][]) {
             .map(cell => cell.textContent)
     );
     expect(shown).toEqual(rows);
+}
+
+/** The titles of the category combinations that go on paper. */
+function verifyPrintedCategoryColumns(titles: string[]) {
+    const headers = within(getCategoryCombinations()).getAllByRole("columnheader");
+    expect(printedTexts(headers)).toEqual(titles);
+}
+
+/** The cells of each row of the category combinations that go on paper, from top to bottom . */
+function verifyPrintedCategoryRows(rows: string[][]) {
+    const [_titles, ...bodyRows] = within(getCategoryCombinations()).getAllByRole("row");
+    const printed = bodyRows.map(row => printedTexts(within(row).getAllByRole("cell")));
+    expect(printed).toEqual(rows);
+}
+
+/** The print stylesheet hides what has the "no-print" class. */
+function printedTexts(elements: HTMLElement[]): Array<string | null> {
+    return elements
+        .filter(element => !element.classList.contains("no-print"))
+        .map(element => element.textContent);
 }
 
 function verifyRowsSpannedBy(combo: string, rows: number) {

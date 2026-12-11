@@ -1,4 +1,5 @@
 import { expect, test } from "../support/fixtures";
+import { t } from "../support/i18n";
 import { App, SearchPage } from "../support/pages";
 
 const views = [
@@ -57,6 +58,37 @@ test.describe("3. Layout settings and access levels", () => {
             await Promise.all([app.page.waitForEvent("load"), app.settings.apply.click()]);
             expect(JSON.stringify(await api.getKey(view.key))).toEqual(stored);
         }
+    });
+
+    test("Unchecking Admin unchecks the other users and saves the row as -1", async ({
+        app,
+        api,
+    }) => {
+        const key = "layoutSettings_datasets";
+        await api.withKeys([key], async () => {
+            // Saving needs existing groups of Advanced Users, as in the first test
+            const [group] = await api.list<any>("userGroups", { fields: "id" });
+            const stored = await api.getKey<any>(key);
+            if (stored) await api.setKey(key, { ...stored, advancedUserGroups: [group.id] });
+            await openSettings(app, "datasets");
+            const row = app.settings.row(t("dos_ShortNameElement"));
+            const [admin, advanced, normal] = [0, 1, 2].map(i => app.settings.checks(row).nth(i));
+
+            await admin!.uncheck();
+
+            await expect(advanced!).not.toBeChecked();
+            await expect(normal!).not.toBeChecked();
+            await Promise.all([
+                app.page.waitForEvent("load", { timeout: 120_000 }),
+                app.settings.apply.click(),
+            ]);
+            await expect
+                .poll(
+                    async () =>
+                        (await api.getKey<any>(key)).accesses.sections.columns.shortName.access
+                )
+                .toBe(-1);
+        });
     });
 
     test("Advanced groups: a valid group is saved", async ({ app, api }) => {

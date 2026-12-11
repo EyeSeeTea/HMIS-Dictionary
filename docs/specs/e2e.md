@@ -47,7 +47,7 @@ The same specs run against the AngularJS app first and the React app later. The 
 
 **DOM contract**
 
-- Selectors: `#drpBoxServices`, `#drpBoxUG`, `#drpBoxOUGS`, `#drpBoxLanguage`, native `<select>`
+- Selectors: `#drpBoxUG`, `#drpBoxOUGS`, `#drpBoxLanguage`, native `<select>`. The item selector of Dossiers, Programs, Data Sets and Indicators: `[data-test="item-selector"]`, with its combobox, list and options found by role
 - Search: `#searchTable`, `#accordion`, `#collapseOne`, `#collapseTwo`, `#collapseThree`, `#indicatorFormulaModal`, `#maxDepthInput`, `.highlighted`, `.tooltipcontainer`, `.tooltiptext`, and `input[name="searchTerm"]`
 - Editor and reader: `#editDescButton`, `#saveButton`, with `btn-warning` and `btn-success` for its state
 - Admin: `#divUG`, `#divOUGS`, `#divOUG`, `#divA`, with `alert-success` and `alert-danger` for their state, and the `#submit*` buttons
@@ -58,10 +58,11 @@ The same specs run against the AngularJS app first and the React app later. The 
 
 **Expected changes when moving to React**
 
-Three page object helpers are isolated because they wrap third-party widgets that React may replace. If so, only these helpers change:
+These page object helpers are isolated because they wrap third-party widgets that React may replace. If so, only these helpers change:
 
 - `SearchTable`: sorting, column filters and pagination (`ng-table` today)
 - `RichTextEditor`: reading and writing content, and the toolbar (TinyMCE today)
+- `ItemSelector`: opening the item selector, reading its items and picking one by typing its name (DHIS2's `SimpleSingleSelect`)
 - `AppFrame`: locating the app inside or outside the Global Shell iframe
 
 ## Test data
@@ -183,7 +184,7 @@ Language tests set the real `keyUiLocale` user setting on a test user `[W]`, so 
 - [x] Settings button is visible
 - [x] On Search the button is inside the Select Columns panel, and on the others it is in the page header
 - [x] Dialog lists sections with their columns, translated
-- [x] Dialog shows the stored access for each row, with the admin column always checked and disabled
+- [x] Dialog shows the stored access for each row, with the admin column editable
 - [x] Restore is disabled with no changes, and undoes the pending changes
 - [x] Close discards the pending changes, and there is no X button
 - [x] Apply saves to `layoutSettings_<view>` and reloads `[W]`
@@ -191,12 +192,15 @@ Language tests set the real `keyUiLocale` user setting on a test user `[W]`, so 
 - [x] Advanced groups: shown by name, and a stored group missing on the instance by its id `[M]`
 - [x] Advanced groups: an unknown group shows the group error, with no write; removing it clears the error `[M]`
 - [x] Advanced groups: a valid group, chosen by name, is saved `[W]`
+- [x] Unchecking Admin unchecks the other users and saves the row as `-1` `[W]`
 - [x] With no stored settings, the module displays with its default access `[M]`
 - [x] Stored settings missing a newer column still show it, on Search and Data Sets `[M]`
 
 **Access applied**
 
 - [x] Stored settings on 8098 give the full-access user every Search column
+- [x] A column stored as `-1` is hidden from the full-access user too `[M]`
+- [x] A section stored as `-1` hides its columns from the full-access user too `[M]`
 
 ### 4. Search
 

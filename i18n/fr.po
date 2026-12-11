@@ -5,7 +5,7 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1)\n"
-"POT-Creation-Date: 2026-12-01T05:43:46.247Z\n"
+"POT-Creation-Date: 2026-12-10T10:02:18.274Z\n"
 "PO-Revision-Date: 2026-11-05T19:43:47.436Z\n"
 "Language: fr\n"
 
@@ -228,15 +228,6 @@ msgstr "Paramètres"
 msgid "User groups whose users are Advanced Users"
 msgstr "Groupes d'utilisateurs dont les membres sont des Utilisateurs Avancés"
 
-msgid "Admin"
-msgstr "Admin"
-
-msgid "Advanced User"
-msgstr "Utilisateur avancé"
-
-msgid "Normal User"
-msgstr "Utilisateur normal"
-
 msgid "Close"
 msgstr "Fermer"
 
@@ -245,6 +236,15 @@ msgstr "Restaurer les modifications"
 
 msgid "Apply changes"
 msgstr "Appliquer les modifications"
+
+msgid "Admin"
+msgstr "Admin"
+
+msgid "Advanced User"
+msgstr "Utilisateur avancé"
+
+msgid "Normal User"
+msgstr "Utilisateur normal"
 
 msgid "All UID's must be a valid userGroup"
 msgstr "Tous les UID doivent être des groupes d'utilisateurs valides"
@@ -573,6 +573,9 @@ msgstr "Aucun élément de données"
 
 msgid "Data Elements Columns"
 msgstr "Colonnes des éléments de données"
+
+msgid "Category Combination Columns"
+msgstr "Colonnes des combinaisons de catégories"
 
 msgid "Indicator Columns"
 msgstr "Colonnes d'indicateurs"

@@ -17,6 +17,7 @@ import {
 import { appRoutes } from "$/webapp/routes";
 import { dossierTexts as t } from "$/webapp/pages/dossiers/dossierTexts";
 import { compareNames } from "$/webapp/utils/compare";
+import css from "./DossierReader.module.css";
 
 export type DossierReaderProps = {
     service: HealthService;
@@ -116,7 +117,7 @@ export const DossierReader: React.FC<DossierReaderProps> = React.memo(props => {
                     )
                 }
             >
-                <div id="dossierDescription">
+                <div id="dossierDescription" className={css.description}>
                     <HtmlContent html={text?.type === "success" ? text.data : ""} />
                 </div>
                 <BackToTopLink />

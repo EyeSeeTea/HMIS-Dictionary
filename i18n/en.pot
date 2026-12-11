@@ -5,8 +5,8 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1)\n"
-"POT-Creation-Date: 2026-12-01T05:43:46.247Z\n"
-"PO-Revision-Date: 2026-12-01T05:43:46.247Z\n"
+"POT-Creation-Date: 2026-12-10T10:02:18.274Z\n"
+"PO-Revision-Date: 2026-12-10T10:02:18.274Z\n"
 
 msgid "No data"
 msgstr ""
@@ -227,15 +227,6 @@ msgstr ""
 msgid "User groups whose users are Advanced Users"
 msgstr ""
 
-msgid "Admin"
-msgstr ""
-
-msgid "Advanced User"
-msgstr ""
-
-msgid "Normal User"
-msgstr ""
-
 msgid "Close"
 msgstr ""
 
@@ -243,6 +234,15 @@ msgid "Restore changes"
 msgstr ""
 
 msgid "Apply changes"
+msgstr ""
+
+msgid "Admin"
+msgstr ""
+
+msgid "Advanced User"
+msgstr ""
+
+msgid "Normal User"
 msgstr ""
 
 msgid "All UID's must be a valid userGroup"
@@ -516,6 +516,9 @@ msgid "No data elements"
 msgstr ""
 
 msgid "Data Elements Columns"
+msgstr ""
+
+msgid "Category Combination Columns"
 msgstr ""
 
 msgid "Indicator Columns"

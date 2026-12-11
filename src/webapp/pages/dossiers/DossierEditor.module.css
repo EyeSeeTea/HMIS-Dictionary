@@ -8,9 +8,12 @@
     gap: 16px;
 }
 
+/* Keeps the z-index of the TinyMCE toolbar inside the editor, so the open list of the service
+   selector shows above it (its own menus and dialogs open outside, at the end of the page) */
 .text {
     flex: 1;
     min-width: 0;
+    isolation: isolate;
 }
 
 .tools {

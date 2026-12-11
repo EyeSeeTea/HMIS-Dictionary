@@ -1,0 +1,9 @@
+.description {
+    padding: 12px 16px;
+    border: 1px solid var(--colors-grey300);
+    background: white;
+}
+
+.description [style*="font-family"] {
+    font-family: inherit !important;
+}

@@ -5,7 +5,7 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1)\n"
-"POT-Creation-Date: 2026-12-01T05:43:46.247Z\n"
+"POT-Creation-Date: 2026-12-10T10:02:18.274Z\n"
 "PO-Revision-Date: 2026-11-05T19:43:47.436Z\n"
 "Language: ar\n"
 
@@ -228,15 +228,6 @@ msgstr "الإعدادات"
 msgid "User groups whose users are Advanced Users"
 msgstr "مجموعات المستخدمين التي يكون أعضاؤها مستخدمين متقدمين"
 
-msgid "Admin"
-msgstr "الإدارة"
-
-msgid "Advanced User"
-msgstr "مستخدم متقدم"
-
-msgid "Normal User"
-msgstr "مستخدم عادي"
-
 msgid "Close"
 msgstr "إغلاق"
 
@@ -245,6 +236,15 @@ msgstr "استعادة التغييرات"
 
 msgid "Apply changes"
 msgstr "تطبيق التغييرات"
+
+msgid "Admin"
+msgstr "الإدارة"
+
+msgid "Advanced User"
+msgstr "مستخدم متقدم"
+
+msgid "Normal User"
+msgstr "مستخدم عادي"
 
 msgid "All UID's must be a valid userGroup"
 msgstr "يجب أن تكون جميع معرفات UID لمجموعة مستخدمين صالحة"
@@ -563,6 +563,9 @@ msgstr "لا توجد عناصر بيانات"
 
 msgid "Data Elements Columns"
 msgstr "أعمدة عناصر البيانات"
+
+msgid "Category Combination Columns"
+msgstr "أعمدة تركيبات الفئات"
 
 msgid "Indicator Columns"
 msgstr "أعمدة المؤشرات"
