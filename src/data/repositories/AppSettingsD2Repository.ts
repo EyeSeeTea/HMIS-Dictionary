@@ -1,4 +1,4 @@
-import { apiToFuture } from "$/data/api-futures";
+import { apiToFuture, getHttpStatus } from "$/data/api-futures";
 import { AppSettings, AppSettingsAttrs, defaultTags } from "$/domain/entities/AppSettings";
 import { Future, FutureData } from "$/domain/entities/generic/Future";
 import { defaultMetadataIds, MetadataIds } from "$/domain/entities/MetadataIds";
@@ -89,10 +89,17 @@ export class AppSettingsD2Repository implements AppSettingsRepository {
         });
     }
 
-    /** A value that cannot be read counts as not configured, as it always has. */
+    /**
+     * A missing key (d2-api answers `undefined`) or one the user may not read counts as not
+     * configured. Any other failure is an error: ignoring it would silently change what the app
+     * shows, for example hiding columns or showing what should be hidden.
+     */
     private getKey(key: Key): FutureData<unknown> {
         return apiToFuture(this.api.dataStore(dataStoreNamespace).get<unknown>(key)).flatMapError(
-            () => Future.success<Error, unknown>(undefined)
+            error =>
+                getHttpStatus(error) === 403
+                    ? Future.success<Error, unknown>(undefined)
+                    : Future.error<Error, unknown>(error)
         );
     }
 

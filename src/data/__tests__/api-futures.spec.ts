@@ -36,6 +36,14 @@ describe("apiToFuture", () => {
         expect(reported.message).toBe("Query failed");
     });
 
+    it("keeps the HTTP status next to the DHIS2 message", async () => {
+        const error = givenHttpError("Internal Server Error", { message: "Query failed" });
+
+        const reported = await getReportedError(error);
+
+        expect(reported).toMatchObject({ response: { status: 500 } });
+    });
+
     it("keeps the HTTP error when the response has no DHIS2 message", async () => {
         const error = givenHttpError("Bad Gateway", "<html>Bad Gateway</html>");
 

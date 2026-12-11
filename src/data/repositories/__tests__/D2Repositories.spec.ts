@@ -31,11 +31,18 @@ describe("AppSettingsD2Repository", () => {
         expect(settings.notInUse.tag).toBe("Old");
     });
 
-    it("counts a key that cannot be read as not configured", async () => {
-        const api = givenDataStore({ get: rejected });
-        const settings = await new AppSettingsD2Repository(api).get().toPromise();
+    it("counts a key the user may not read as not configured", async () => {
+        const repository = givenAnUnreadableDataStore({ status: 403 });
+
+        const settings = await repository.get().toPromise();
 
         expect(settings.adminGroup).toBeUndefined();
+    });
+
+    it("fails when a key cannot be read for any other reason", async () => {
+        const repository = givenAnUnreadableDataStore({ status: 500 });
+
+        await expect(repository.get().toPromise()).rejects.toThrow("Request failed");
     });
 
     it("only writes the keys that change, in their stored format", async () => {
@@ -281,6 +288,12 @@ function givenDataStore(store: object) {
             return store;
         },
     });
+}
+
+function givenAnUnreadableDataStore({ status }: { status: number }) {
+    const error = Object.assign(new Error("Request failed"), { response: { status } });
+
+    return new AppSettingsD2Repository(givenDataStore({ get: () => rejected(error) }));
 }
 
 function givenStoredSettings(keys: Record<string, unknown>) {

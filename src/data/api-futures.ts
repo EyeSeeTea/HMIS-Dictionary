@@ -29,8 +29,16 @@ export function apiToFuture<Data>(res: CancelableResponse<Data>): FutureData<Dat
 
 /** The message of an HTTP error is only the status text: DHIS2 explains the failure in the body. */
 function withServerMessage(error: Error): Error {
-    const { response } = error as { response?: { data?: { message?: unknown } } };
+    const { response } = error as HttpFailure;
     const message = response?.data?.message;
 
-    return typeof message === "string" && message ? new Error(message) : error;
+    return typeof message === "string" && message
+        ? Object.assign(new Error(message), { response })
+        : error;
 }
+
+export function getHttpStatus(error: Error): number | undefined {
+    return (error as HttpFailure).response?.status;
+}
+
+type HttpFailure = { response?: { status?: number; data?: { message?: unknown } } };
