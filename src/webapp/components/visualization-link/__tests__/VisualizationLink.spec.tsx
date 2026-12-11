@@ -21,6 +21,16 @@ describe("VisualizationLink", () => {
         await verifyViewTableIsEnabled();
         expect(openTab).not.toHaveBeenCalled();
     });
+
+    it("shows the quotes of the failure reason as they are", async () => {
+        silenceConsoleError();
+        const compositionRoot = givenAFailingSave(`Property "name" isn't unique`);
+        renderComponent(compositionRoot);
+
+        clickOnViewTable();
+
+        await verifyNotice(`The table could not be opened: Property "name" isn't unique`);
+    });
 });
 
 /** The component logs the failure that the test provokes. */
