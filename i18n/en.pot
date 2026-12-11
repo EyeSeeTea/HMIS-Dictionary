@@ -5,8 +5,8 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1)\n"
-"POT-Creation-Date: 2026-12-01T05:43:46.247Z\n"
-"PO-Revision-Date: 2026-12-01T05:43:46.247Z\n"
+"POT-Creation-Date: 2026-12-11T08:30:44.647Z\n"
+"PO-Revision-Date: 2026-12-11T08:30:44.647Z\n"
 
 msgid "No data"
 msgstr ""
@@ -504,6 +504,9 @@ msgid ""
 msgstr ""
 
 msgid "Submit"
+msgstr ""
+
+msgid "The app could not be loaded"
 msgstr ""
 
 msgid "Defines how the values of the data element are aggregated."
