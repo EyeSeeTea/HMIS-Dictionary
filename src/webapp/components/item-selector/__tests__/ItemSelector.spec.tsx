@@ -54,20 +54,29 @@ describe("ItemSelector", () => {
         expect(screen.getByText("No match found")).toBeInTheDocument();
     });
 
-    it("gives the id of the chosen item, and lists all the items again afterwards", () => {
+    it("gives the id of the chosen item", () => {
         const onChange = vi.fn();
         renderSelector({ selectedId: undefined, onChange });
         openList();
         typeInFilter("mam");
 
         chooseOption("Admissions MAM");
-        openList();
 
         expect(onChange).toHaveBeenCalledWith("mam");
+    });
+
+    it("lists all the items again after choosing one", () => {
+        renderSelector({ selectedId: undefined });
+        openList();
+        typeInFilter("mam");
+        chooseOption("Admissions MAM");
+
+        openList();
+
         verifyOptions(["Admissions MAM", "Café clinic", "Total admissions of SAM"]);
     });
 
-    it("closes the list on Escape without choosing, and lists all the items again afterwards", () => {
+    it("closes the list on Escape without choosing", () => {
         const onChange = vi.fn();
         renderSelector({ selectedId: undefined, onChange });
         openList();
@@ -75,10 +84,19 @@ describe("ItemSelector", () => {
 
         pressInFilter("Escape");
 
-        expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+        verifyListClosed();
         expect(getSelector()).toHaveFocus();
         expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it("lists all the items again after closing with Escape", () => {
+        renderSelector({ selectedId: undefined });
         openList();
+        typeInFilter("mam");
+        pressInFilter("Escape");
+
+        openList();
+
         verifyOptions(["Admissions MAM", "Café clinic", "Total admissions of SAM"]);
     });
 
@@ -114,7 +132,7 @@ describe("ItemSelector", () => {
         renderSelector({ selectedId: undefined, onChange, items: alphaItems });
         openList();
         typeInFilter("alpha");
-        for (let i = 0; i < 4; i++) pressInFilter("ArrowDown");
+        highlightOption(5);
         typeInFilter("alpha 1");
 
         pressInFilter("Enter");
@@ -128,10 +146,9 @@ describe("ItemSelector", () => {
         renderSelector({ selectedId: undefined });
         openList();
         typeInFilter("measles");
-        pressInFilter("Tab");
-        await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+        await closeList();
 
-        fireEvent.keyDown(getSelector(), { key: "Enter" });
+        pressOnSelector("Enter");
 
         expect(await screen.findByText("No match found")).toBeInTheDocument();
     });
@@ -189,8 +206,27 @@ function pressInFilter(key: string, modifiers: { altKey?: boolean } = {}) {
     fireEvent.keyDown(screen.getByPlaceholderText("Type to filter"), { key, ...modifiers });
 }
 
+function pressOnSelector(key: string) {
+    fireEvent.keyDown(getSelector(), { key });
+}
+
+/** With the arrow keys, from the first option, which starts highlighted. */
+function highlightOption(position: number) {
+    for (let i = 1; i < position; i++) pressInFilter("ArrowDown");
+}
+
+/** With Tab, which closes it without choosing, and keeps the filter. */
+async function closeList() {
+    pressInFilter("Tab");
+    await waitFor(() => verifyListClosed());
+}
+
 function chooseOption(name: string) {
     fireEvent.click(screen.getByRole("option", { name }));
+}
+
+function verifyListClosed() {
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
 }
 
 function verifyOptions(names: string[]) {
