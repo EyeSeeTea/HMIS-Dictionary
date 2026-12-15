@@ -7,14 +7,30 @@ import {
     LayoutDraft,
 } from "$/webapp/components/layout-settings/layoutDraft";
 
-const settings = LayoutSettings.defaults("search", "LjRqO9XzQPs");
+const settings = LayoutSettings.create({
+    view: "search",
+    advancedUserGroupIds: [],
+    sections: [
+        {
+            key: "basics",
+            index: 0,
+            translationKey: "",
+            access: "everyone",
+            columns: [
+                { key: "id", index: 0, translationKey: "", access: "admin" },
+                { key: "name", index: 1, translationKey: "", access: "everyone" },
+            ],
+        },
+    ],
+});
 
 describe("layoutDraft", () => {
     it("reads the access of each row", () => {
-        const draft = getDraft(settings);
-
-        expect(draft["objectsBasics"]).toBe("everyone");
-        expect(draft["objectsBasics.id"]).toBe("admin");
+        expect(getDraft(settings)).toEqual({
+            basics: "everyone",
+            "basics.id": "admin",
+            "basics.name": "everyone",
+        });
     });
 
     it("returns the same sections when nothing changed", () => {
@@ -24,8 +40,8 @@ describe("layoutDraft", () => {
     it("applies the access of each row, sections and columns", () => {
         const draft: LayoutDraft = {
             ...getDraft(settings),
-            objectsBasics: "advanced",
-            "objectsBasics.name": "nobody",
+            basics: "advanced",
+            "basics.name": "nobody",
         };
 
         const [section] = applyDraft(settings.sections, draft);
@@ -38,6 +54,6 @@ describe("layoutDraft", () => {
         const draft = getDraft(settings);
 
         expect(isSameDraft(draft, getDraft(settings))).toBe(true);
-        expect(isSameDraft(draft, { ...draft, objectsBasics: "nobody" })).toBe(false);
+        expect(isSameDraft(draft, { ...draft, basics: "nobody" })).toBe(false);
     });
 });
