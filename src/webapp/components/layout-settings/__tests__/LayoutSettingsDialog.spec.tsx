@@ -171,7 +171,7 @@ function toggleAccess(row: string, audience: string) {
 }
 
 function getAccessCheckbox(row: string, audience: string) {
-    return screen.getByRole<HTMLInputElement>("checkbox", { name: `${row} - ${audience}` });
+    return screen.getByLabelText<HTMLInputElement>(`${row} - ${audience}`);
 }
 
 function applyChanges() {
