@@ -12,7 +12,7 @@ import {
     TableHead,
 } from "@dhis2/ui";
 import { InvalidAdvancedUserGroupsError } from "$/domain/usecases/SaveLayoutSettingsUseCase";
-import { Audience, isSeenBy, LayoutSettings } from "$/domain/entities/LayoutSettings";
+import { Audience, isSeenBy, LayoutSettings, withAudience } from "$/domain/entities/LayoutSettings";
 import i18n from "$/utils/i18n";
 import { useAppContext } from "$/webapp/contexts/app-context";
 import { getLayoutLabel } from "$/webapp/components/layout-settings/layoutLabels";
@@ -22,7 +22,6 @@ import {
     getDraft,
     isSameDraft,
     LayoutDraft,
-    toggleAudience,
 } from "$/webapp/components/layout-settings/layoutDraft";
 import { IdsSelect, isSameIds } from "$/webapp/components/ids-select/IdsSelect";
 import { useFuture } from "$/webapp/hooks/useFuture";
@@ -65,7 +64,7 @@ export const LayoutSettingsDialog: React.FC<LayoutSettingsDialogProps> = React.m
     const toggle = (key: string, audience: Audience, checked: boolean) => {
         setDraft(prev => {
             const access = prev[key];
-            return access ? { ...prev, [key]: toggleAudience(access, audience, checked) } : prev;
+            return access ? { ...prev, [key]: withAudience(access, audience, checked) } : prev;
         });
     };
 

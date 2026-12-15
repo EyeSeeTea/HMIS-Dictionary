@@ -1,3 +1,4 @@
+import { assertValue } from "$/utils/assert";
 import { Maybe } from "$/utils/ts-utils";
 import { AccessContext } from "./AppSettings";
 import { Struct } from "./generic/Struct";
@@ -15,6 +16,13 @@ export type Audience = Exclude<Access, "nobody">;
 
 export function isSeenBy(access: Access, audience: Audience): boolean {
     return accessLevels.indexOf(access) >= accessLevels.indexOf(audience);
+}
+
+export function withAudience(access: Access, audience: Audience, seen: boolean): Access {
+    if (seen) return isSeenBy(access, audience) ? access : audience;
+    if (!isSeenBy(access, audience)) return access;
+
+    return assertValue(accessLevels[accessLevels.indexOf(audience) - 1]);
 }
 
 export type LayoutColumn = { key: string; index: number; translationKey: string; access: Access };

@@ -5,7 +5,6 @@ import {
     getDraft,
     isSameDraft,
     LayoutDraft,
-    toggleAudience,
 } from "$/webapp/components/layout-settings/layoutDraft";
 
 const settings = LayoutSettings.defaults("search", "LjRqO9XzQPs");
@@ -33,20 +32,6 @@ describe("layoutDraft", () => {
 
         expect(section?.access).toBe("advanced");
         expect(section?.columns.find(c => c.key === "name")?.access).toBe("nobody");
-    });
-
-    it("checking an audience also checks the audiences with fewer users", () => {
-        expect(toggleAudience("nobody", "everyone", true)).toBe("everyone");
-        expect(toggleAudience("nobody", "admin", true)).toBe("admin");
-        expect(toggleAudience("admin", "advanced", true)).toBe("advanced");
-        expect(toggleAudience("advanced", "admin", true)).toBe("advanced");
-    });
-
-    it("unchecking an audience also unchecks the audiences with more users", () => {
-        expect(toggleAudience("everyone", "admin", false)).toBe("nobody");
-        expect(toggleAudience("everyone", "advanced", false)).toBe("admin");
-        expect(toggleAudience("everyone", "everyone", false)).toBe("advanced");
-        expect(toggleAudience("admin", "everyone", false)).toBe("admin");
     });
 
     it("detects changes", () => {

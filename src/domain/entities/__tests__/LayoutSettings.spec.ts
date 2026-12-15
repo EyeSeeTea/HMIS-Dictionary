@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assertValue } from "$/utils/assert";
-import { LayoutSettings } from "$/domain/entities/LayoutSettings";
+import { LayoutSettings, withAudience } from "$/domain/entities/LayoutSettings";
 import { createSettings } from "./fixtures";
 import { createUser } from "./userFixtures";
 
@@ -66,6 +66,20 @@ describe("LayoutSettings", () => {
             expect(of(user).canSeeColumn("stages", "name")).toBe(false);
         }
         expect(of(admin).canSeeColumn("stages", "valueType")).toBe(true);
+    });
+
+    it("showing an audience also shows the audiences with fewer users", () => {
+        expect(withAudience("nobody", "everyone", true)).toBe("everyone");
+        expect(withAudience("nobody", "admin", true)).toBe("admin");
+        expect(withAudience("admin", "advanced", true)).toBe("advanced");
+        expect(withAudience("advanced", "admin", true)).toBe("advanced");
+    });
+
+    it("hiding an audience also hides the audiences with more users", () => {
+        expect(withAudience("everyone", "admin", false)).toBe("nobody");
+        expect(withAudience("everyone", "advanced", false)).toBe("admin");
+        expect(withAudience("everyone", "everyone", false)).toBe("advanced");
+        expect(withAudience("admin", "everyone", false)).toBe("admin");
     });
 
     it("merging keeps what is stored and adds what is missing, on any screen", () => {

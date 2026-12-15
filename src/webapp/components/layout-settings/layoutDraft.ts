@@ -1,12 +1,4 @@
-import { assertValue } from "$/utils/assert";
-import {
-    Access,
-    accessLevels,
-    Audience,
-    isSeenBy,
-    LayoutSection,
-    LayoutSettings,
-} from "$/domain/entities/LayoutSettings";
+import { Access, Audience, LayoutSection, LayoutSettings } from "$/domain/entities/LayoutSettings";
 
 /** The access of each row, by key: "section" or "section.column". */
 export type LayoutDraft = Record<string, Access>;
@@ -31,13 +23,6 @@ export function applyDraft(sections: LayoutSection[], draft: LayoutDraft): Layou
             access: draft[`${section.key}.${column.key}`] ?? column.access,
         })),
     }));
-}
-
-export function toggleAudience(access: Access, audience: Audience, checked: boolean): Access {
-    if (checked) return isSeenBy(access, audience) ? access : audience;
-    if (!isSeenBy(access, audience)) return access;
-
-    return assertValue(accessLevels[accessLevels.indexOf(audience) - 1]);
 }
 
 export function isSameDraft(a: LayoutDraft, b: LayoutDraft): boolean {
