@@ -84,7 +84,6 @@ export const SearchPage: React.FC = React.memo(() => {
             searchColumnDefs
                 .filter(
                     column =>
-                        layout.canSeeSection(column.section) &&
                         layout.canSeeColumn(column.section, column.layoutColumn) &&
                         (column.section !== "servicesBasics" || showServices)
                 )

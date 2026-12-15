@@ -68,6 +68,26 @@ describe("LayoutSettings", () => {
         expect(of(admin).canSeeColumn("stages", "valueType")).toBe(true);
     });
 
+    it("a hidden section hides its columns, whatever their own access", () => {
+        const layout = LayoutSettings.create({
+            view: "programs",
+            advancedUserGroupIds: ["LjRqO9XzQPs"],
+            sections: [
+                {
+                    key: "rules",
+                    index: 0,
+                    translationKey: "",
+                    access: "admin",
+                    columns: [{ key: "name", index: 0, translationKey: "", access: "everyone" }],
+                },
+            ],
+        });
+
+        const permissions = layout.getPermissions({ user: plain, settings });
+
+        expect(permissions.canSeeColumn("rules", "name")).toBe(false);
+    });
+
     it("showing an audience also shows the audiences with fewer users", () => {
         expect(withAudience("nobody", "everyone", true)).toBe("everyone");
         expect(withAudience("nobody", "admin", true)).toBe("admin");

@@ -72,12 +72,15 @@ export class LayoutSettings extends Struct<LayoutSettingsAttrs>() {
 
         const canAccess = (access: Access): boolean => isSeenBy(access, audience);
 
-        const allowed = this.sections.flatMap(section => [
-            ...(canAccess(section.access) ? [section.key] : []),
-            ...section.columns
-                .filter(column => canAccess(column.access))
-                .map(column => `${section.key}.${column.key}`),
-        ]);
+        // A hidden section hides its columns too, whatever their own access
+        const allowed = this.sections
+            .filter(section => canAccess(section.access))
+            .flatMap(section => [
+                section.key,
+                ...section.columns
+                    .filter(column => canAccess(column.access))
+                    .map(column => `${section.key}.${column.key}`),
+            ]);
 
         return LayoutPermissions.create({ allowed: new Set(allowed) });
     }
