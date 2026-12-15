@@ -20,7 +20,7 @@ describe("RefreshDossierConfigStatusUseCase", () => {
         dataSetAttribute: true,
         indicatorGroupAttribute: true,
         dataElementAttribute: false,
-        programAttribute: false,
+        programAttribute: true,
     };
 
     it("saves true when everything passes and the flag was false", async () => {

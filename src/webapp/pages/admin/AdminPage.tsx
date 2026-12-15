@@ -205,7 +205,7 @@ export const AdminPage: React.FC = React.memo(() => {
                 <ConfigBox status={check(status.healthServiceAttribute)} id="divA">
                     <p>
                         {i18n.t(
-                            "An attribute is selected for the service codes, and it is associated with dataSets and indicatorGroups."
+                            "An attribute is selected for the service codes, and it is associated with dataSets, indicatorGroups and programs."
                         )}
                     </p>
                     {metadataSelect(
@@ -228,7 +228,7 @@ export const AdminPage: React.FC = React.memo(() => {
                         </li>
                         <li>
                             {i18n.t(
-                                "One or more codes can be added in the case of dataSets or indicatorGroups used in multiple services:"
+                                "One or more codes can be added in the case of dataSets, indicatorGroups or programs used in multiple services:"
                             )}{" "}
                             <code>*AnotherText*_CD1_CD2_CD3</code>
                         </li>
