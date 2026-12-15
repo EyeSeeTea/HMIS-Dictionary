@@ -9,6 +9,7 @@ import {
 } from "$/data/repositories/LayoutSettingsD2Repository";
 import { D2StageDataElement, toProgramStage } from "$/data/repositories/ProgramD2Repository";
 import { HealthServiceTextD2Repository } from "$/data/repositories/HealthServiceTextD2Repository";
+import { toSearchProgram } from "$/data/repositories/SearchD2Repository";
 import { toOptionSet } from "$/data/repositories/d2-mappers";
 import { SessionD2Repository } from "$/data/repositories/SessionD2Repository";
 import { LayoutSettings } from "$/domain/entities/LayoutSettings";
@@ -279,6 +280,22 @@ describe("Program stage mapping", () => {
 
         expect(stage.hasRealSections).toBe(false);
         expect(stage.sections[0]?.dataElements[0]?.compulsory).toBe(true);
+    });
+});
+
+describe("Search program mapping", () => {
+    it("keeps the attribute values of a program", () => {
+        const program = toSearchProgram({
+            id: "program",
+            code: "P",
+            displayName: "Program",
+            attributeValues: [{ value: "PRG_CD1_CD2", attribute: { id: "service-code" } }],
+            programStages: [{ programStageDataElements: [{ dataElement: { id: "a" } }] }],
+        });
+
+        expect(program.attributeValues).toEqual([
+            { attributeId: "service-code", value: "PRG_CD1_CD2" },
+        ]);
     });
 });
 

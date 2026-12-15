@@ -37,6 +37,19 @@ type D2Group = {
     attributeValues: { value: string; attribute: { id: string } }[];
 };
 
+type D2SearchProgram = D2Group & {
+    programStages: { programStageDataElements: { dataElement: { id: string } }[] }[];
+};
+
+export function toSearchProgram(program: D2SearchProgram): SearchProgramSource {
+    return {
+        ...toGroup(program),
+        dataElementIds: program.programStages.flatMap(stage =>
+            stage.programStageDataElements.map(({ dataElement }) => dataElement.id)
+        ),
+    };
+}
+
 export class SearchD2Repository implements SearchRepository {
     constructor(private api: D2Api) {}
 
@@ -81,14 +94,7 @@ export class SearchD2Repository implements SearchRepository {
                 },
                 paging: false,
             })
-        ).map(({ objects }) =>
-            objects.map(program => ({
-                ...toGroup(program),
-                dataElementIds: program.programStages.flatMap(stage =>
-                    stage.programStageDataElements.map(({ dataElement }) => dataElement.id)
-                ),
-            }))
-        );
+        ).map(({ objects }) => objects.map(toSearchProgram));
     }
 
     getCategoryOptionCombos(): FutureData<NamedRef[]> {
