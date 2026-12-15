@@ -262,7 +262,7 @@ export class ItemSelector {
         await expect(this.options.first()).toBeAttached({ timeout: 120_000 });
     }
 
-    /** With Tab, which closes it without choosing: Escape chooses the highlighted item. */
+    /** With Tab, which closes it without choosing. */
     async close() {
         await this.filter.press("Tab");
         await expect(this.list).toHaveCount(0);
