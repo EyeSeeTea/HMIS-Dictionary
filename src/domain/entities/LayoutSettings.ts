@@ -1,4 +1,3 @@
-import { assertValue } from "$/utils/assert";
 import { Maybe } from "$/utils/ts-utils";
 import { AccessContext } from "./AppSettings";
 import { Struct } from "./generic/Struct";
@@ -22,7 +21,7 @@ export function withAudience(access: Access, audience: Audience, seen: boolean):
     if (seen) return isSeenBy(access, audience) ? access : audience;
     if (!isSeenBy(access, audience)) return access;
 
-    return assertValue(accessLevels[accessLevels.indexOf(audience) - 1]);
+    return accessLevels[accessLevels.indexOf(audience) - 1] ?? "nobody";
 }
 
 export type LayoutColumn = { key: string; index: number; translationKey: string; access: Access };

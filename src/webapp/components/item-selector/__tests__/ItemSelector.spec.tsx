@@ -1,5 +1,6 @@
+import { anything, fnmock, instance, verify } from "@johanblumenberg/ts-mockito";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { Id, NamedRef } from "$/domain/entities/Ref";
 import { Maybe } from "$/utils/ts-utils";
 import { ItemSelector } from "$/webapp/components/item-selector/ItemSelector";
@@ -55,14 +56,13 @@ describe("ItemSelector", () => {
     });
 
     it("gives the id of the chosen item", () => {
-        const onChange = vi.fn();
-        renderSelector({ selectedId: undefined, onChange });
+        const { onChange } = renderSelector({ selectedId: undefined });
         openList();
         typeInFilter("mam");
 
         chooseOption("Admissions MAM");
 
-        expect(onChange).toHaveBeenCalledWith("mam");
+        verifyChosen(onChange, "mam");
     });
 
     it("lists all the items again after choosing one", () => {
@@ -77,8 +77,7 @@ describe("ItemSelector", () => {
     });
 
     it("closes the list on Escape without choosing", () => {
-        const onChange = vi.fn();
-        renderSelector({ selectedId: undefined, onChange });
+        const { onChange } = renderSelector({ selectedId: undefined });
         openList();
         typeInFilter("mam");
 
@@ -86,7 +85,7 @@ describe("ItemSelector", () => {
 
         verifyListClosed();
         expect(getSelector()).toHaveFocus();
-        expect(onChange).not.toHaveBeenCalled();
+        verifyNothingChosen(onChange);
     });
 
     it("lists all the items again after closing with Escape", () => {
@@ -102,15 +101,14 @@ describe("ItemSelector", () => {
 
     it("ignores Enter when no item matches", () => {
         const errors = collectWindowErrors();
-        const onChange = vi.fn();
-        renderSelector({ selectedId: undefined, onChange });
+        const { onChange } = renderSelector({ selectedId: undefined });
         openList();
         typeInFilter("measles");
 
         pressInFilter("Enter");
 
         expect(screen.getByText("No match found")).toBeInTheDocument();
-        expect(onChange).not.toHaveBeenCalled();
+        verifyNothingChosen(onChange);
         expect(errors).toEqual([]);
     });
 
@@ -128,8 +126,7 @@ describe("ItemSelector", () => {
 
     it("ignores Enter when typing leaves the highlighted item out of the list", () => {
         const errors = collectWindowErrors();
-        const onChange = vi.fn();
-        renderSelector({ selectedId: undefined, onChange, items: alphaItems });
+        const { onChange } = renderSelector({ selectedId: undefined, items: alphaItems });
         openList();
         typeInFilter("alpha");
         highlightOption(5);
@@ -138,7 +135,7 @@ describe("ItemSelector", () => {
         pressInFilter("Enter");
 
         verifyOptions(["Alpha 1"]);
-        expect(onChange).not.toHaveBeenCalled();
+        verifyNothingChosen(onChange);
         expect(errors).toEqual([]);
     });
 
@@ -166,19 +163,18 @@ describe("ItemSelector", () => {
     });
 });
 
-function renderSelector(options: {
-    selectedId: Maybe<Id>;
-    onChange?: (id: Maybe<Id>) => void;
-    items?: NamedRef[];
-}) {
+function renderSelector(options: { selectedId: Maybe<Id>; items?: NamedRef[] }) {
+    const onChange = fnmock<(id: Maybe<Id>) => void>();
     render(
         <ItemSelector
             label="Select an item"
             items={options.items ?? items}
             selectedId={options.selectedId}
-            onChange={options.onChange ?? vi.fn()}
+            onChange={instance(onChange)}
         />
     );
+
+    return { onChange };
 }
 
 /** Errors in event handlers do not reach the test: React reports them to the window. */
@@ -223,6 +219,14 @@ async function closeList() {
 
 function chooseOption(name: string) {
     fireEvent.click(screen.getByRole("option", { name }));
+}
+
+function verifyChosen(onChange: (id: Maybe<Id>) => void, id: Id) {
+    verify(onChange(id)).once();
+}
+
+function verifyNothingChosen(onChange: (id: Maybe<Id>) => void) {
+    verify(onChange(anything())).never();
 }
 
 function verifyListClosed() {

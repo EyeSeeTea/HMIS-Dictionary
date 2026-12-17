@@ -120,7 +120,7 @@ class DossierConfigStatus { adminGroup: boolean; healthServiceGroupSet: boolean;
   isComplete(): boolean
   static build(settings, healthServices, attributes): DossierConfigStatus
   // healthServiceCodes: at least one health service, all with a code
-  // healthServiceAttribute: the one in metadataIds (the one Search reads), dataSetAttribute && indicatorGroupAttribute
+  // healthServiceAttribute: the one in metadataIds (the one Search reads), dataSetAttribute && indicatorGroupAttribute && programAttribute
 ```
 
 ## Layout settings
@@ -132,6 +132,7 @@ type LayoutView = "search" | "datasets" | "indicators" | "programs"
 type Access = "nobody" | "admin" | "advanced" | "everyone"                   // stored as -1, 0, 1, 2
 type Audience = "admin" | "advanced" | "everyone"                            // the user's level
 isSeenBy(access, audience): boolean
+withAudience(access, audience, seen): Access                                 // showing to an audience also shows to smaller ones, hiding also hides from larger ones
 type LayoutColumn = { key; index: number; translationKey; access: Access }
 type LayoutSection = LayoutColumn & { columns: LayoutColumn[] }
 
@@ -139,7 +140,7 @@ class LayoutSettings { view: LayoutView; advancedUserGroupIds: Id[]; sections: L
   static defaults(view): LayoutSettings      // advanced group LjRqO9XzQPs, sections listed below
   mergedOverDefaults(): LayoutSettings       // all views, see decision 2
   isAdvancedUser(user): boolean
-  getPermissions(context: AccessContext): LayoutPermissions
+  getPermissions(context: AccessContext): LayoutPermissions                // a hidden section hides its columns too
   update(sections, advancedUserGroupIds): LayoutSettings
 
 class LayoutPermissions { allowed: Set<string> }                             // "section", "section.column"
@@ -538,6 +539,7 @@ Presentation, not use cases:
    - **Short name of data set indicators:** the column is filled. Today it stays empty, as its query does not ask for it.
    - **`advancedUserGroupIds`:** a stored empty list stays empty. Today, on Search and Data Sets, the merge brings back the default group.
    - **Services of indicator groups:** Search reads them from the attribute chosen in Admin, as for data sets and programs. Before, it read the group's first attribute, which only worked while indicator groups had a single attribute.
+   - **Service attribute on programs:** the attribute chosen in Admin for the service codes must also be enabled for programs, as Search takes the services of tracker data elements from their programs. The Angular app only checks data sets and indicator groups.
    - **Admins follow the layout:** a section or column unchecked for Admin is hidden from everyone, admins included, and stored as `-1`. In the Angular app admins see everything, so there it shows to admins only, and saving its dialog stores it as `0` again.
    - **Filters with no terms:** a filter like `|` matches everything, not nothing.
    - **Search expression and filter columns:** they start with the raw expression, not today's partly parsed version, which misreads `#{stage.de}`.
