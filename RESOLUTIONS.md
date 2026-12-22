@@ -166,11 +166,13 @@ The global entry was also pulling `eslint` down from the `^6.0.2` it declares.
 - **Fixes:** GHSA-4p3w-j4w9-5jqw (moderate). Patched from 2.31.0.
 - **Drop when:** every consumer requests `moment >= 2.31.0` natively.
 
-#### `minimatch@npm:^10.2.2` and `minimatch@npm:^10.2.5`: `^11.0.1`
+#### `minimatch@npm:^10.2.2` and `minimatch@npm:^10.2.5`: `^11.0.8`
 
 - **Why:** the 10.x consumers (`typescript-eslint`, `typedoc`, `@eslint/config-array`, `readdir-glob`) have no patched 10.x release. 11 keeps the same exports (ESM and CommonJS, named `minimatch`). Scoped by descriptor, so the 3.x and 5.x lines, outside the advisory, are not touched (see "Rejected pins" for why one line across the tree breaks).
 - **Fixes:** GHSA-g3hv-75wg-m249 (moderate). Patched from 11.0.1.
-- **Verified:** `yarn lint` (ESLint and typescript-eslint use it) passes with 11.0.4.
+- **Raised on 2026-12-11** from `^11.0.1` to `^11.0.8`, for GHSA-cf2h-pxjq-68xw (high), GHSA-hqmv-qgp3-jx75 and GHSA-c859-jr93-m5j4 (moderate).
+- **Verified:** `yarn lint` (ESLint and typescript-eslint use it) passes with 11.0.10.
+- **Known breakage:** `yarn generate-docs` fails with `mini.matchOne is not a function`, because `typedoc` calls a method that 11.x does not have. It already failed with 11.0.4.
 - **Drop when:** the consumers request `minimatch >= 11.0.1`.
 
 The other critical and high findings of this audit (`handlebars`, `axios`, `brace-expansion`, `follow-redirects`, `js-yaml`, `markdown-it`, `source-map-js`, `undici`, `vite`, `zod`) were stale lockfile entries: `yarn up -R` reached patched versions with no manifest change.
@@ -184,6 +186,8 @@ Tried during this pass, verified to break a consumer, and reverted. Recorded so 
 | Pin attempted                      | What broke                                                                                                                                                                                                                                    |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `brace-expansion: ^5.0.9` (global) | `minimatch@3.x` dies with `TypeError: expand is not a function` — v5 switched from a default export to a named one. Do not force one brace-expansion line across the tree; each minimatch major has its own, and all three are patched today. |
+| `node-gyp/tar: ^8.0.2`             | `node-gyp@12.3.0` fails with `TypeError: extract needs input or file` when it extracts the downloaded Node headers (tried with tar 8.1.2, 2026-12-11). |
+| `exceljs/unzipper: ^0.12.4`        | The exceljs streaming reader (`ExcelJS.stream.xlsx.WorkbookReader`) failed 30 of 30 reads with 0.12.5, against 16 of 30 with 0.10.14 (2026-12-11).    |
 | `request/uuid: ^11.1.1`            | `ERR_PACKAGE_PATH_NOT_EXPORTED` — `request` does `require('uuid/v4')`, and the `./v4` subpath was removed in uuid v7. No uuid version both fixes the advisory (11.1.1+) and keeps that subpath.                                               |
 
 #### Considered and dropped: `minimatch: ^10.2.6`
@@ -196,6 +200,21 @@ Held on this branch from 2026-07-30 and removed on 2026-08-03, before merge. Rec
 - **Related, worth keeping:** upgrading ESLint does not remove the minimatch 3.x chain while on the 9.x line — `eslint@9.39.5` declares `minimatch ^3.1.5` itself, and reaches it again through `@eslint/eslintrc@3.3.6` and `@eslint/config-array@0.21.2`. **eslint 10** is where that changes: 10.8.0 drops `@eslint/eslintrc` and moves to `minimatch ^10.2.5`.
 
 ---
+
+## Open findings
+
+### `tar@7.5.22`, through `fsevents` and `node-gyp`
+
+- **Fix:** tar 8. `node-gyp` 13.2.0 requests it, but declares `node ^22.22.2 || ^24.15.0 || >=26.0.0` (this repository uses 24.13.1), and the age gate hides it until 2026-12-16.
+- **Impact:** development only. `node-gyp` does not run during `yarn install` here (`enableScripts: false`).
+- **Revisit:** from 2026-12-16, together with the Node version.
+
+### `unzipper@0.10.14`: GHSA-2756-j7rr-9464
+
+- **Chain:** `exceljs@4.4.0` declares `unzipper ^0.10.11`.
+- **Impact:** the advisory is about extracting to disk. exceljs only calls `unzipper.Parse`, in its streaming reader, which the app does not use.
+- **Why it is not pinned:** see "Rejected pins".
+- **Revisit:** when exceljs requests a patched unzipper.
 
 ## Known findings with no fix available
 
