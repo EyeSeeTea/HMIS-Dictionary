@@ -30,6 +30,29 @@ test.describe("HIS: print selection", () => {
         await expect(name).toBeVisible();
     });
 
+    test("Data Sets: an unchecked category combination column stays on screen but is not printed", async ({
+        dataSets,
+        page,
+    }) => {
+        await dataSets.load();
+        await dataSets.select(small.name);
+        await dataSets.waitIdle();
+        const panel = new PrintSelectionPanel(dataSets);
+        await panel.open();
+        const items = t("dos_Items");
+        const column = page.locator("#categoryComboContainer th", { hasText: items });
+        const categories = page.locator("#categoryComboContainer th", {
+            hasText: t("dos_Categories"),
+        });
+
+        await panel.uncheck(items, "Category Combination Columns");
+        await expect(column).toBeVisible();
+
+        await page.emulateMedia({ media: "print" });
+        await expect(column).toBeHidden();
+        await expect(categories).toBeVisible();
+    });
+
     test("Data Sets: an unchecked section stays on screen but is not printed", async ({
         dataSets,
         api,
@@ -53,6 +76,31 @@ test.describe("HIS: print selection", () => {
         await page.emulateMedia({ media: "print" });
         await expect(heading).toBeHidden();
         await expect(combos).toBeVisible();
+    });
+
+    test("Data Sets: unchecked category combinations stay on screen but are not printed", async ({
+        dataSets,
+        api,
+        page,
+    }) => {
+        const { sections } = await api.get(`dataSets/${small.id}`, {
+            fields: "sections[id]",
+        });
+        await dataSets.load();
+        await dataSets.select(small.name);
+        await dataSets.waitIdle();
+        const panel = new PrintSelectionPanel(dataSets);
+        await panel.open();
+        const combos = dataSets.categoryCombosHeading;
+        const [first] = sections;
+        const heading = page.locator(`[id="${first.id}"]`);
+
+        await panel.uncheck(t("dos_CategoryCombinations"));
+        await expect(combos).toBeVisible();
+
+        await page.emulateMedia({ media: "print" });
+        await expect(combos).toBeHidden();
+        await expect(heading).toBeVisible();
     });
 
     test("Data Sets: nothing can be printed with every section unchecked", async ({ dataSets }) => {

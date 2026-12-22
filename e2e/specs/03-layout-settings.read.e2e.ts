@@ -88,7 +88,7 @@ test.describe("3. Layout settings and access levels", () => {
             }
         });
 
-        test("Dialog shows the stored access for each row, with the admin column always checked and disabled", async ({
+        test("Dialog shows the stored access for each row, with the admin column editable", async ({
             app,
             api,
         }) => {
@@ -102,18 +102,14 @@ test.describe("3. Layout settings and access levels", () => {
                 const [admin, advanced, normal] = [0, 1, 2].map(i =>
                     app.settings.checks(row).nth(i)
                 );
-                await expect(admin!).toBeChecked();
-                await expect(admin!).toBeDisabled();
+                expect(await admin!.isChecked()).toBe(section.access >= 0);
                 expect(await advanced!.isChecked()).toBe(section.access >= 1);
                 expect(await normal!.isChecked()).toBe(section.access === 2);
                 const count = await app.settings.rows.count();
                 for (let i = 0; i < count; i++) {
                     await expect(
                         app.settings.checks(app.settings.rows.nth(i)).first()
-                    ).toBeChecked();
-                    await expect(
-                        app.settings.checks(app.settings.rows.nth(i)).first()
-                    ).toBeDisabled();
+                    ).toBeEnabled();
                 }
             }
         });
@@ -268,6 +264,42 @@ test.describe("3. Layout settings and access levels", () => {
             }
             await dataSets.load();
             await expect(dataSets.settingsButton).toBeVisible();
+        });
+
+        test("A column stored as -1 is hidden from the full-access user too", async ({
+            page,
+            search,
+            api,
+        }) => {
+            const stored = await api.getKey<any>("layoutSettings_search");
+            const hidden = structuredClone(stored);
+            hidden.accesses.objectsBasics.columns.code.access = -1;
+            await mockKeys(page, { layoutSettings_search: hidden });
+
+            await search.load();
+            await search.openColumns();
+            await search.advancedLink.click();
+
+            await expect(search.columnCheckbox(t("object_id"))).toBeVisible();
+            await expect(search.columnCheckbox(t("object_code"))).toBeHidden();
+        });
+
+        test("A section stored as -1 hides its columns from the full-access user too", async ({
+            page,
+            search,
+            api,
+        }) => {
+            const stored = await api.getKey<any>("layoutSettings_search");
+            const hidden = structuredClone(stored);
+            hidden.accesses.objectsDescriptions.access = -1;
+            await mockKeys(page, { layoutSettings_search: hidden });
+
+            await search.load();
+            await search.openColumns();
+
+            await expect(search.columnCheckbox(t("object_name"))).toBeVisible();
+            await expect(search.columnCheckbox(t("object_description"))).toBeHidden();
+            expect(await search.table.headers()).not.toContain(t("object_description"));
         });
     });
 });

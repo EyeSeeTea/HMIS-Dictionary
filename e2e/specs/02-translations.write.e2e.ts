@@ -1,7 +1,7 @@
 import { expect, fixtures, test } from "../support/fixtures";
 import { login } from "../support/login";
 import { t } from "../support/i18n";
-import { App, expectHtmlText, ProgramsPage, SearchPage } from "../support/pages";
+import { App, DossiersPage, expectHtmlText, ProgramsPage, SearchPage } from "../support/pages";
 import { readXlsx } from "../support/xlsx";
 
 const tabKeys = [
@@ -112,12 +112,12 @@ test.describe("2. Translations", () => {
                 });
                 await login(context.request);
                 const page = await context.newPage();
-                const app = new App(page);
-                await app.open("dossiers");
+                const dossiers = new DossiersPage(page);
+                await dossiers.open("dossiers");
                 await page.waitForLoadState("networkidle");
                 // Without a Spanish name DHIS2 gives the untranslated one, not the English one
                 const label = spanish("NAME") ?? name;
-                await page.locator("#drpBoxServices").selectOption({ label });
+                await dossiers.selector.pick(label);
                 await expect(page.locator("#DossierTitleContainer h1")).toHaveText(label);
                 await expectHtmlText(page.locator("#dossierDescription"), spanish("DESCRIPTION")!);
                 await context.close();

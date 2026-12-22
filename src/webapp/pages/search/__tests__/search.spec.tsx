@@ -33,6 +33,15 @@ describe("Search", () => {
         verifyColumnsAreNotOffered(["Code", "Group Code", "Service Code"]);
     });
 
+    it("hides the columns of a section that the layout hides", async () => {
+        renderSearch({ layout: givenASearchLayoutThatHides("objectsDescriptions") });
+
+        await verifyTableColumns(["Type", "Name", "Short Name", "Service Name"]);
+        showColumns();
+        verifyColumnsAreOffered(["Name"]);
+        verifyColumnsAreNotOffered(["Description"]);
+    });
+
     it("shows no columns until the permissions are loaded", async () => {
         renderSearch({ layout: givenPermissionsStillLoading() });
 
@@ -156,8 +165,19 @@ function givenASearchLayoutThatLetsEveryoneSee(columnKey: string): LayoutSetting
             column.key === columnKey ? { ...column, access: "everyone" as const } : column
         ),
     }));
-    const layout = defaults.update(sections, []);
+    return givenALayout(defaults.update(sections, []));
+}
 
+/** The default layout, with a section that nobody sees. */
+function givenASearchLayoutThatHides(sectionKey: string): LayoutSettingsRepository {
+    const defaults = LayoutSettings.defaults("search", undefined);
+    const sections = defaults.sections.map(section =>
+        section.key === sectionKey ? { ...section, access: "nobody" as const } : section
+    );
+    return givenALayout(defaults.update(sections, []));
+}
+
+function givenALayout(layout: LayoutSettings): LayoutSettingsRepository {
     return {
         ...getTestRepositories().layoutSettingsRepository,
         get: () => Future.success(layout),
@@ -196,8 +216,12 @@ function renderText(text: string, terms: string[]) {
     return render(<HighlightedText text={text} terms={terms} />);
 }
 
-async function showAdvancedColumns() {
+function showColumns() {
     fireEvent.click(screen.getByRole("button", { name: /Manage Columns/ }));
+}
+
+async function showAdvancedColumns() {
+    showColumns();
     fireEvent.click(await screen.findByRole("link", { name: "Show / Hide advanced columns" }));
 }
 

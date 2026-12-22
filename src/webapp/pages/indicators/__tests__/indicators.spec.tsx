@@ -10,7 +10,7 @@ import { Indicator } from "$/domain/entities/Indicator";
 import { IndicatorFormula } from "$/domain/entities/IndicatorFormula";
 import { LayoutSettings } from "$/domain/entities/LayoutSettings";
 import { LayoutSettingsRepository } from "$/domain/repositories/LayoutSettingsRepository";
-import { getReactComponent } from "$/utils/tests";
+import { getReactComponent, selectItem } from "$/utils/tests";
 import { IndicatorsPage } from "$/webapp/pages/indicators/IndicatorsPage";
 
 /* Zeta is in the data set DS 1, Alpha in none, and Mid belongs to Program A */
@@ -146,8 +146,7 @@ async function openIndicator(options: {
         }
     );
 
-    await screen.findByRole("option", { name: "Incidence" });
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: indicator.id } });
+    await selectItem(indicator.name);
     // The denominator is never empty here
     await screen.findByTestId(numerator ? "section-numerator" : "section-denominator");
 }

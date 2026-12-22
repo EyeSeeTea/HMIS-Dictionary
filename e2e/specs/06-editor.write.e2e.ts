@@ -82,9 +82,8 @@ test.describe("6. Dossiers - editor", () => {
                     translations.find((x: any) => x.locale === "es" && x.property === "NAME")
                         ?.value ?? svc.name;
                 await dossiers.loadRoute("dossiers");
-                await dossiers.selector
-                    .selectOption({ label: name })
-                    .catch(() => dossiers.selector.selectOption({ label: svc.name }));
+                const labels = await dossiers.selector.labels();
+                await dossiers.selector.pick(labels.includes(name.trim()) ? name : svc.name);
                 await dossiers.waitIdle();
                 await expect(dossiers.description).toContainText("E2E texto guardado");
             });

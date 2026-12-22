@@ -5,7 +5,7 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1)\n"
-"POT-Creation-Date: 2026-12-11T08:30:44.647Z\n"
+"POT-Creation-Date: 2026-12-15T10:40:12.932Z\n"
 "PO-Revision-Date: 2026-11-05T19:43:47.436Z\n"
 "Language: fr\n"
 
@@ -228,15 +228,6 @@ msgstr "Paramètres"
 msgid "User groups whose users are Advanced Users"
 msgstr "Groupes d'utilisateurs dont les membres sont des Utilisateurs Avancés"
 
-msgid "Admin"
-msgstr "Admin"
-
-msgid "Advanced User"
-msgstr "Utilisateur avancé"
-
-msgid "Normal User"
-msgstr "Utilisateur normal"
-
 msgid "Close"
 msgstr "Fermer"
 
@@ -245,6 +236,15 @@ msgstr "Restaurer les modifications"
 
 msgid "Apply changes"
 msgstr "Appliquer les modifications"
+
+msgid "Admin"
+msgstr "Admin"
+
+msgid "Advanced User"
+msgstr "Utilisateur avancé"
+
+msgid "Normal User"
+msgstr "Utilisateur normal"
 
 msgid "All UID's must be a valid userGroup"
 msgstr "Tous les UID doivent être des groupes d'utilisateurs valides"
@@ -357,10 +357,10 @@ msgstr "le code doit avoir ce format, par exemple :"
 
 msgid ""
 "An attribute is selected for the service codes, and it is associated with "
-"dataSets and indicatorGroups."
+"dataSets, indicatorGroups and programs."
 msgstr ""
 "Un attribut est sélectionné pour les codes de service, et il est associé "
-"aux dataSets et aux indicatorGroups."
+"aux dataSets, aux indicatorGroups et aux programs."
 
 msgid "Attribute"
 msgstr "Attribut"
@@ -376,11 +376,11 @@ msgid "where CD1 is an example of code used for a service."
 msgstr "où CD1 est un exemple de code utilisé pour un service."
 
 msgid ""
-"One or more codes can be added in the case of dataSets or indicatorGroups "
-"used in multiple services:"
+"One or more codes can be added in the case of dataSets, indicatorGroups or "
+"programs used in multiple services:"
 msgstr ""
-"Un ou plusieurs codes peuvent être ajoutés pour les dataSets ou "
-"indicatorGroups utilisés dans plusieurs services :"
+"Un ou plusieurs codes peuvent être ajoutés pour les dataSets, "
+"indicatorGroups ou programs utilisés dans plusieurs services :"
 
 msgid "[Optional] dataElementGroups to blacklist from the panels."
 msgstr "[Facultatif] dataElementGroups à exclure des panneaux."
@@ -576,6 +576,9 @@ msgstr "Aucun élément de données"
 
 msgid "Data Elements Columns"
 msgstr "Colonnes des éléments de données"
+
+msgid "Category Combination Columns"
+msgstr "Colonnes des combinaisons de catégories"
 
 msgid "Indicator Columns"
 msgstr "Colonnes d'indicateurs"

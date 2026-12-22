@@ -1,12 +1,12 @@
 import { MemoryRouter } from "react-router-dom";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { getTestCompositionRoot } from "$/tests/getTestCompositionRoot";
 import { getTestRepositories } from "$/data/repositories/testRepositories";
 import { Future } from "$/domain/entities/generic/Future";
 import { Program } from "$/domain/entities/Program";
 import { ProgramRepository } from "$/domain/repositories/ProgramRepository";
-import { getReactComponent } from "$/utils/tests";
+import { getReactComponent, selectItem } from "$/utils/tests";
 import { ProgramsPage } from "$/webapp/pages/programs/ProgramsPage";
 
 describe("Programs", () => {
@@ -59,8 +59,7 @@ async function openProgram(programRepository: ProgramRepository) {
         { compositionRoot: getTestCompositionRoot({ programRepository }) }
     );
 
-    await screen.findByRole("option", { name: program.name });
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: program.id } });
+    await selectItem(program.name);
     await screen.findByRole("heading", { level: 1, name: program.name });
     await waitFor(() => expect(screen.queryByTestId("loading-banner")).not.toBeInTheDocument());
 }

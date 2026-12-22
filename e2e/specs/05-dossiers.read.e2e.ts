@@ -54,7 +54,7 @@ test.describe("5. Dossiers - reader", () => {
         await expect(counters(dossiers).services).toHaveText(
             `${t("dos_Number of Services")}: ${all.length}`
         );
-        const labels = await dossiers.optionLabels();
+        const labels = await dossiers.selector.labels();
         expect(labels).toHaveLength(all.length);
         expect([...labels].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))).toEqual(
             [...labels].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
@@ -426,7 +426,7 @@ test.describe("6. Dossiers - editor", () => {
         dossiers,
     }) => {
         await dossiers.loadRoute("dossiers/editor");
-        await expect(dossiers.selector).toBeVisible();
+        await expect(dossiers.selector.combobox).toBeVisible();
         await expect(dossiers.title).toHaveCount(0);
     });
 
@@ -511,7 +511,7 @@ test.describe("6. Dossiers - editor", () => {
         await loadDossiers(dossiers);
         await dossiers.select(svc.name);
         await dossiers.openEditor();
-        await dossiers.selector.selectOption({ label });
+        await dossiers.selector.pick(label);
         const word = descriptionStart(other.displayDescription);
         await expect(dossiers.editor.body).toContainText(word);
     });

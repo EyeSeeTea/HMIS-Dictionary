@@ -39,6 +39,7 @@ const lookup: FormulaLookup = {
     categoryOptionCombos: new Map([["coc1", { id: "coc1", name: "Under 5" }]]),
     dataElementGroups: new Map([
         ["deg1", { id: "deg1", name: "Group one", description: "", status: "active" }],
+        ["deg2", { id: "deg2", name: "name-de1", description: "", status: "active" }],
     ]),
     categoryOptions: new Map([["co1", { id: "co1", name: "Female" }]]),
 };
@@ -117,10 +118,16 @@ describe("IndicatorFormula", () => {
         });
 
         it("adds the tags and the kind of object", () => {
-            expect(text("#{bad}")).toBe(" [Blacklisted] name-bad");
-            expect(text("I{pi1}")).toBe(" [Not in Use] name-pi1 (programIndicator) ");
-            expect(text("N{ind1}")).toBe("name-ind1 (indicator) ");
+            expect(text("#{bad}")).toBe("[Blacklisted] name-bad");
+            expect(text("I{pi1}")).toBe("[Not in Use] name-pi1 (programIndicator)");
+            expect(text("N{ind1}")).toBe("name-ind1 (indicator)");
             expect(text("#{de1.coc1}")).toBe("name-de1 (Under 5)");
+        });
+
+        it("puts a single space around the tags, wherever the object is", () => {
+            expect(text("#{de1} + #{bad}")).toBe("name-de1\n+ [Blacklisted] name-bad");
+            expect(text("(#{bad} / 2)")).toBe("([Blacklisted] name-bad / 2)");
+            expect(text("N{ind1} / 2")).toBe("name-ind1 (indicator) / 2");
         });
 
         it("expands nested indicators, with their legend", () => {
@@ -145,7 +152,7 @@ describe("IndicatorFormula", () => {
             });
 
             expect(formulaToPlainText(nodes, tags)).toBe(
-                "[name-ind1 (indicator)  / name-ind3 (indicator) ]"
+                "[name-ind1 (indicator) / name-ind3 (indicator)]"
             );
         });
 
@@ -175,10 +182,16 @@ describe("IndicatorFormula, other tokens", () => {
     const resolved = (expression: string) =>
         formulaToPlainText(formula(expression).resolve(lookup), { blacklist: "B", notInUse: "N" });
 
-    it("resolves data element groups, with and without a category", () => {
-        expect(resolved("#{deGroup:deg1}")).toBe("Group one");
-        expect(resolved("#{deGroup:deg1.co:co1}")).toBe("Group one (Female)");
-        expect(resolved("#{deGroup:deg1.coc1}")).toBe("Group one (Under 5)");
+    it("resolves data element groups, tagged as such, with and without a category", () => {
+        expect(resolved("#{deGroup:deg1}")).toBe("Group one (dataElementGroup)");
+        expect(resolved("#{deGroup:deg1.co:co1}")).toBe("Group one (dataElementGroup) (Female)");
+        expect(resolved("#{deGroup:deg1.coc1}")).toBe("Group one (dataElementGroup) (Under 5)");
+    });
+
+    it("tells a data element group from a data element with the same name", () => {
+        expect(resolved("#{de1} + #{deGroup:deg2}")).toBe(
+            "name-de1\n+ name-de1 (dataElementGroup)"
+        );
     });
 
     it("resolves category options of a data element", () => {

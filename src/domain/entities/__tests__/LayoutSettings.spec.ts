@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assertValue } from "$/utils/assert";
-import { LayoutSettings } from "$/domain/entities/LayoutSettings";
+import { LayoutSettings, withAudience } from "$/domain/entities/LayoutSettings";
 import { createSettings } from "./fixtures";
 import { createUser } from "./userFixtures";
 
@@ -39,6 +39,67 @@ describe("LayoutSettings", () => {
 
         expect(of(advanced).canSeeColumn("objectsBasics", "id")).toBe(false);
         expect(of(admin).canSeeColumn("objectsBasics", "id")).toBe(true);
+    });
+
+    it("nobody access hides from admins", () => {
+        const layout = LayoutSettings.create({
+            view: "programs",
+            advancedUserGroupIds: ["LjRqO9XzQPs"],
+            sections: [
+                { key: "rules", index: 0, translationKey: "", access: "nobody", columns: [] },
+                {
+                    key: "stages",
+                    index: 1,
+                    translationKey: "",
+                    access: "everyone",
+                    columns: [
+                        { key: "name", index: 0, translationKey: "", access: "nobody" },
+                        { key: "valueType", index: 1, translationKey: "", access: "admin" },
+                    ],
+                },
+            ],
+        });
+        const of = (user: typeof plain) => layout.getPermissions({ user, settings });
+
+        for (const user of [admin, advanced, plain]) {
+            expect(of(user).canSeeSection("rules")).toBe(false);
+            expect(of(user).canSeeColumn("stages", "name")).toBe(false);
+        }
+        expect(of(admin).canSeeColumn("stages", "valueType")).toBe(true);
+    });
+
+    it("a hidden section hides its columns, whatever their own access", () => {
+        const layout = LayoutSettings.create({
+            view: "programs",
+            advancedUserGroupIds: ["LjRqO9XzQPs"],
+            sections: [
+                {
+                    key: "rules",
+                    index: 0,
+                    translationKey: "",
+                    access: "admin",
+                    columns: [{ key: "name", index: 0, translationKey: "", access: "everyone" }],
+                },
+            ],
+        });
+
+        const permissions = layout.getPermissions({ user: plain, settings });
+
+        expect(permissions.canSeeColumn("rules", "name")).toBe(false);
+    });
+
+    it("showing an audience also shows the audiences with fewer users", () => {
+        expect(withAudience("nobody", "everyone", true)).toBe("everyone");
+        expect(withAudience("nobody", "admin", true)).toBe("admin");
+        expect(withAudience("admin", "advanced", true)).toBe("advanced");
+        expect(withAudience("advanced", "admin", true)).toBe("advanced");
+    });
+
+    it("hiding an audience also hides the audiences with more users", () => {
+        expect(withAudience("everyone", "admin", false)).toBe("nobody");
+        expect(withAudience("everyone", "advanced", false)).toBe("admin");
+        expect(withAudience("everyone", "everyone", false)).toBe("advanced");
+        expect(withAudience("admin", "everyone", false)).toBe("admin");
     });
 
     it("merging keeps what is stored and adds what is missing, on any screen", () => {

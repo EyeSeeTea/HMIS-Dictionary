@@ -45,7 +45,7 @@ describe("AdminPage", () => {
                     dataSetAttribute: true,
                     indicatorGroupAttribute: true,
                     dataElementAttribute: false,
-                    programAttribute: false,
+                    programAttribute: true,
                 },
             ],
         });
