@@ -34,6 +34,8 @@ export const VisualizationLink: React.FC<VisualizationLinkProps> = React.memo(
                         i18n.t("The table could not be opened: {{message}}", {
                             message: error.message,
                             nsSeparator: false,
+                            // React escapes the text: doing it here too would show "&quot;"
+                            interpolation: { escapeValue: false },
                         })
                     );
                 }

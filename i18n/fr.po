@@ -562,6 +562,9 @@ msgstr ""
 msgid "Submit"
 msgstr "Envoyer"
 
+msgid "The app could not be loaded"
+msgstr "L'application n'a pas pu être chargée"
+
 msgid "Defines how the values of the data element are aggregated."
 msgstr "Définit comment les valeurs de l'élément de données sont agrégées."
 

@@ -563,6 +563,9 @@ msgstr ""
 msgid "Submit"
 msgstr "Enviar"
 
+msgid "The app could not be loaded"
+msgstr "No se pudo cargar la aplicación"
+
 msgid "Defines how the values of the data element are aggregated."
 msgstr "Define cómo se agregan los valores del elemento de datos."
 
