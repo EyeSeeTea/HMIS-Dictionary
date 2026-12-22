@@ -5,8 +5,8 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1)\n"
-"POT-Creation-Date: 2026-12-01T05:43:46.247Z\n"
-"PO-Revision-Date: 2026-12-01T05:43:46.247Z\n"
+"POT-Creation-Date: 2026-12-15T10:40:12.932Z\n"
+"PO-Revision-Date: 2026-12-15T10:40:12.932Z\n"
 
 msgid "No data"
 msgstr ""
@@ -227,15 +227,6 @@ msgstr ""
 msgid "User groups whose users are Advanced Users"
 msgstr ""
 
-msgid "Admin"
-msgstr ""
-
-msgid "Advanced User"
-msgstr ""
-
-msgid "Normal User"
-msgstr ""
-
 msgid "Close"
 msgstr ""
 
@@ -243,6 +234,15 @@ msgid "Restore changes"
 msgstr ""
 
 msgid "Apply changes"
+msgstr ""
+
+msgid "Admin"
+msgstr ""
+
+msgid "Advanced User"
+msgstr ""
+
+msgid "Normal User"
 msgstr ""
 
 msgid "All UID's must be a valid userGroup"
@@ -354,7 +354,7 @@ msgstr ""
 
 msgid ""
 "An attribute is selected for the service codes, and it is associated with "
-"dataSets and indicatorGroups."
+"dataSets, indicatorGroups and programs."
 msgstr ""
 
 msgid "Attribute"
@@ -369,8 +369,8 @@ msgid "where CD1 is an example of code used for a service."
 msgstr ""
 
 msgid ""
-"One or more codes can be added in the case of dataSets or indicatorGroups "
-"used in multiple services:"
+"One or more codes can be added in the case of dataSets, indicatorGroups or "
+"programs used in multiple services:"
 msgstr ""
 
 msgid "[Optional] dataElementGroups to blacklist from the panels."
@@ -516,6 +516,9 @@ msgid "No data elements"
 msgstr ""
 
 msgid "Data Elements Columns"
+msgstr ""
+
+msgid "Category Combination Columns"
 msgstr ""
 
 msgid "Indicator Columns"

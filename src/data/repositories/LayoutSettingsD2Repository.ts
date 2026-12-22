@@ -12,7 +12,12 @@ import { D2Api } from "$/types/d2-api";
 import { Maybe } from "$/utils/ts-utils";
 import { dataStoreNamespace } from "./AppSettingsD2Repository";
 
-type StoredAccess = 0 | 1 | 2;
+/** Nobody coded as -1 in the React app to keep the datastore compatible.
+ * The Angular app shows it to admins only, with -1 or 0.
+ * With nobody access the Angular app shows the checkbox unchecked but doesn't hide the element to admins.
+ * Updating the layout settings in Angular app will change -1s to 0s.
+ * */
+type StoredAccess = -1 | 0 | 1 | 2;
 
 type StoredColumn = { index: number; translationKey: string; access: StoredAccess };
 
@@ -23,8 +28,16 @@ export type StoredLayoutSettings = {
     accesses?: Record<string, StoredSection>;
 };
 
-const accessByStored: Record<StoredAccess, Access> = { 0: "admin", 1: "advanced", 2: "everyone" };
-const storedByAccess: Record<Access, StoredAccess> = { admin: 0, advanced: 1, everyone: 2 };
+const storedByAccess: Record<Access, StoredAccess> = {
+    nobody: -1,
+    admin: 0,
+    advanced: 1,
+    everyone: 2,
+};
+
+const accessByStored = new Map(
+    Object.entries(storedByAccess).map(([access, stored]) => [stored, access as Access])
+);
 
 export class LayoutSettingsD2Repository implements LayoutSettingsRepository {
     constructor(private api: D2Api) {}
@@ -70,7 +83,7 @@ function fromStoredColumn(key: string, column: StoredColumn): LayoutColumn {
         key: key,
         index: column.index,
         translationKey: column.translationKey,
-        access: accessByStored[column.access],
+        access: accessByStored.get(column.access) ?? "admin",
     };
 }
 

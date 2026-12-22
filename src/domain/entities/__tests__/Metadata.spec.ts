@@ -66,7 +66,7 @@ describe("DossierConfigStatus", () => {
         dataSetAttribute: true,
         indicatorGroupAttribute: true,
         dataElementAttribute: false,
-        programAttribute: false,
+        programAttribute: true,
     };
 
     it("is complete when all checks pass", () => {
@@ -85,16 +85,19 @@ describe("DossierConfigStatus", () => {
         ).toBe(false);
     });
 
-    it("needs the attribute on both data sets and indicator groups", () => {
-        const status = DossierConfigStatus.build(
-            createSettings(),
-            [service("A_B_C")],
-            [{ ...attribute, indicatorGroupAttribute: false }]
-        );
+    it.each(["dataSetAttribute", "indicatorGroupAttribute", "programAttribute"] as const)(
+        "needs the attribute on data sets, indicator groups and programs: fails without %s",
+        flag => {
+            const status = DossierConfigStatus.build(
+                createSettings(),
+                [service("A_B_C")],
+                [{ ...attribute, [flag]: false }]
+            );
 
-        expect(status.healthServiceAttribute).toBe(false);
-        expect(status.isComplete()).toBe(false);
-    });
+            expect(status.healthServiceAttribute).toBe(false);
+            expect(status.isComplete()).toBe(false);
+        }
+    );
 
     it("checks the attribute chosen in Admin, the one Search reads, not one named serviceCode", () => {
         const other = { ...attribute, id: "other" };

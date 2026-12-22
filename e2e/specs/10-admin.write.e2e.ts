@@ -2,8 +2,7 @@ import { Page } from "@playwright/test";
 import { defaultMetadataIds } from "../../src/domain/entities/MetadataIds";
 import { expect, fixtures, skipWithoutHealthServiceAttribute, test } from "../support/fixtures";
 import { Api } from "../support/api";
-import { AdminPage, App, readKeyEventually, SearchPage } from "../support/pages";
-import { escapeRegex } from "../support/data";
+import { AdminPage, DataSetsPage, readKeyEventually, SearchPage } from "../support/pages";
 import { t } from "../support/i18n";
 
 async function submitAndWait(page: Page, click: () => Promise<unknown>) {
@@ -133,15 +132,11 @@ const idsFields: IdsField[] = [
         model: "dataSets",
         pick: () => fixtures.dataSets.small,
         effect: async ({ page }) => {
-            const app = new App(page);
-            await app.open("datasets");
+            const dataSets = new DataSetsPage(page);
+            await dataSets.open("datasets");
             await page.waitForLoadState("networkidle");
-            await expect(
-                page.locator("#drpBoxServices option", {
-                    // The whole name: others may start with it, as "X (Start Sunday)"
-                    hasText: new RegExp(`^\\s*${escapeRegex(fixtures.dataSets.small.name)}\\s*$`),
-                })
-            ).toHaveCount(0);
+            const labels = await dataSets.selector.labels();
+            expect(labels).not.toContain(fixtures.dataSets.small.name.trim());
         },
     },
     {
@@ -407,7 +402,7 @@ test.describe("10. Admin", () => {
                 object: { id: other.id, name: other.name },
             });
             await dossiers.loadRoute("dossiers");
-            expect(new Set(await dossiers.optionLabels())).toEqual(
+            expect(new Set(await dossiers.selector.labels())).toEqual(
                 new Set(other.organisationUnitGroups.map((g: any) => g.displayName))
             );
         });

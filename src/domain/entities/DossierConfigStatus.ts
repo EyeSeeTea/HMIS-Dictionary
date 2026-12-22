@@ -42,7 +42,8 @@ export class DossierConfigStatus extends Struct<DossierConfigStatusAttrs>() {
                 attribute =>
                     attribute.id === settings.metadataIds.healthServiceAttribute &&
                     attribute.dataSetAttribute &&
-                    attribute.indicatorGroupAttribute
+                    attribute.indicatorGroupAttribute &&
+                    attribute.programAttribute
             ),
         });
     }

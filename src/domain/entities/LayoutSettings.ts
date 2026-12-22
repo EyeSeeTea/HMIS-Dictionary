@@ -7,7 +7,22 @@ import { User } from "./User";
 
 export type LayoutView = "search" | "datasets" | "indicators" | "programs";
 
-export type Access = "admin" | "advanced" | "everyone";
+export type Access = "nobody" | "admin" | "advanced" | "everyone";
+
+export const accessLevels: Access[] = ["nobody", "admin", "advanced", "everyone"];
+
+export type Audience = Exclude<Access, "nobody">;
+
+export function isSeenBy(access: Access, audience: Audience): boolean {
+    return accessLevels.indexOf(access) >= accessLevels.indexOf(audience);
+}
+
+export function withAudience(access: Access, audience: Audience, seen: boolean): Access {
+    if (seen) return isSeenBy(access, audience) ? access : audience;
+    if (!isSeenBy(access, audience)) return access;
+
+    return accessLevels[accessLevels.indexOf(audience) - 1] ?? "nobody";
+}
 
 export type LayoutColumn = { key: string; index: number; translationKey: string; access: Access };
 
@@ -52,16 +67,19 @@ export class LayoutSettings extends Struct<LayoutSettingsAttrs>() {
     getPermissions(context: AccessContext): LayoutPermissions {
         const isAdmin = context.settings.isAdmin(context.user);
         const isAdvanced = this.isAdvancedUser(context.user);
+        const audience: Audience = isAdmin ? "admin" : isAdvanced ? "advanced" : "everyone";
 
-        const canAccess = (access: Access): boolean =>
-            isAdmin || access === "everyone" || (isAdvanced && access === "advanced");
+        const canAccess = (access: Access): boolean => isSeenBy(access, audience);
 
-        const allowed = this.sections.flatMap(section => [
-            ...(canAccess(section.access) ? [section.key] : []),
-            ...section.columns
-                .filter(column => canAccess(column.access))
-                .map(column => `${section.key}.${column.key}`),
-        ]);
+        // A hidden section hides its columns too, whatever their own access
+        const allowed = this.sections
+            .filter(section => canAccess(section.access))
+            .flatMap(section => [
+                section.key,
+                ...section.columns
+                    .filter(column => canAccess(column.access))
+                    .map(column => `${section.key}.${column.key}`),
+            ]);
 
         return LayoutPermissions.create({ allowed: new Set(allowed) });
     }

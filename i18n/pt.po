@@ -5,7 +5,7 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1)\n"
-"POT-Creation-Date: 2026-12-01T05:43:46.247Z\n"
+"POT-Creation-Date: 2026-12-15T10:40:12.932Z\n"
 "PO-Revision-Date: 2026-11-05T19:43:47.436Z\n"
 "Language: pt\n"
 
@@ -228,15 +228,6 @@ msgstr "Configurações"
 msgid "User groups whose users are Advanced Users"
 msgstr "Grupos de utilizadores cujos utilizadores são Utilizadores Avançados"
 
-msgid "Admin"
-msgstr "Admin"
-
-msgid "Advanced User"
-msgstr "Usuário avançado"
-
-msgid "Normal User"
-msgstr "Usuário normal"
-
 msgid "Close"
 msgstr "Fechar"
 
@@ -245,6 +236,15 @@ msgstr "Restaurar alterações"
 
 msgid "Apply changes"
 msgstr "Aplicar alterações"
+
+msgid "Admin"
+msgstr "Admin"
+
+msgid "Advanced User"
+msgstr "Usuário avançado"
+
+msgid "Normal User"
+msgstr "Usuário normal"
 
 msgid "All UID's must be a valid userGroup"
 msgstr "Todos os UID devem ser grupos de usuários válidos"
@@ -357,10 +357,10 @@ msgstr "o código deve ter este formato, por exemplo:"
 
 msgid ""
 "An attribute is selected for the service codes, and it is associated with "
-"dataSets and indicatorGroups."
+"dataSets, indicatorGroups and programs."
 msgstr ""
 "Está selecionado um atributo para os códigos de serviço, e está associado a "
-"dataSets e indicatorGroups."
+"dataSets, indicatorGroups e programs."
 
 msgid "Attribute"
 msgstr "Atributo"
@@ -376,11 +376,11 @@ msgid "where CD1 is an example of code used for a service."
 msgstr "onde CD1 é um exemplo de código usado para um serviço."
 
 msgid ""
-"One or more codes can be added in the case of dataSets or indicatorGroups "
-"used in multiple services:"
+"One or more codes can be added in the case of dataSets, indicatorGroups or "
+"programs used in multiple services:"
 msgstr ""
-"Podem ser adicionados um ou mais códigos no caso de dataSets ou "
-"indicatorGroups usados em vários serviços:"
+"Podem ser adicionados um ou mais códigos no caso de dataSets, "
+"indicatorGroups ou programs usados em vários serviços:"
 
 msgid "[Optional] dataElementGroups to blacklist from the panels."
 msgstr "[Opcional] dataElementGroups a excluir dos painéis."
@@ -572,6 +572,9 @@ msgstr "Sem elementos de dados"
 
 msgid "Data Elements Columns"
 msgstr "Colunas de elementos de dados"
+
+msgid "Category Combination Columns"
+msgstr "Colunas de combinações de categorias"
 
 msgid "Indicator Columns"
 msgstr "Colunas de indicadores"

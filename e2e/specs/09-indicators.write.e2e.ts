@@ -97,9 +97,7 @@ test.describe("9. Indicators", () => {
                     .click();
                 await expect(page).toHaveURL(/#\/dossierPrograms$/);
                 const programs = new ProgramsPage(page);
-                await expect(
-                    programs.selector.locator("option", { hasText: program.name }).first()
-                ).toBeAttached();
+                expect(await programs.selector.labels()).toContain(program.name.trim());
             }
         );
     });

@@ -54,7 +54,7 @@ export type FormulaNode =
     | {
           type: "object";
           object: FormulaObject;
-          tag: Maybe<"programIndicator" | "indicator">;
+          tag: Maybe<"programIndicator" | "indicator" | "dataElementGroup">;
           categoryOptionCombo: Maybe<string>;
       }
     | {
@@ -279,7 +279,7 @@ function groupNode(groupId: Id, comboId: Id | undefined, lookup: FormulaLookup):
     const comboName = comboId ? getComboName(comboId, lookup) : undefined;
 
     return object
-        ? { type: "object", object, tag: undefined, categoryOptionCombo: comboName }
+        ? { type: "object", object, tag: "dataElementGroup", categoryOptionCombo: comboName }
         : { type: "broken", value: `DEG:${groupId}` };
 }
 
@@ -370,7 +370,7 @@ function nodeToPlainText(node: FormulaNode, tags: FormulaTags): string {
         }
         case "object": {
             const status = statusTag(node.object, tags);
-            const tag = node.tag ? ` (${node.tag}) ` : "";
+            const tag = node.tag ? ` (${node.tag})` : "";
             const combo = node.categoryOptionCombo ? ` (${node.categoryOptionCombo})` : "";
             return `${status}${node.object.name}${tag}${combo}`;
         }
@@ -380,9 +380,9 @@ function nodeToPlainText(node: FormulaNode, tags: FormulaTags): string {
 function statusTag(object: FormulaObject, tags: FormulaTags): string {
     switch (object.status) {
         case "notInUse":
-            return ` [${tags.notInUse}] `;
+            return `[${tags.notInUse}] `;
         case "blacklisted":
-            return ` [${tags.blacklist}] `;
+            return `[${tags.blacklist}] `;
         case "active":
             return "";
     }

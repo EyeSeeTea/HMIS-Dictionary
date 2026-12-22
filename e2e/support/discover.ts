@@ -122,7 +122,7 @@ export async function discoverFixtures(api: Api): Promise<DiscoveredFixtures> {
             Boolean(a.programAttribute)
         ),
         healthServiceAttribute: await discoverAttribute(api, "healthServiceAttribute", a =>
-            Boolean(a.dataSetAttribute && a.indicatorGroupAttribute)
+            Boolean(a.dataSetAttribute && a.indicatorGroupAttribute && a.programAttribute)
         ),
         allUsersGroup: await discoverAllUsersGroup(api),
     };

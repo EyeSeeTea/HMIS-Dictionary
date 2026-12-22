@@ -1,5 +1,6 @@
+import { Page } from "@playwright/test";
 import { expect, skipWithoutHealthServiceAttribute, test } from "../support/fixtures";
-import { mockKeys } from "../support/pages";
+import { isolateKeys, mockKeys } from "../support/pages";
 
 test.describe("10. Admin", () => {
     test.describe("Page", () => {
@@ -30,6 +31,7 @@ test.describe("10. Admin", () => {
             await admin.load();
             await expect(admin.check("divUG")).toHaveClass(/alert-success/);
             await expect(admin.userGroup.locator("option:checked")).toHaveText(saved.object.name);
+            await keepConfigStatus(page);
             await mockKeys(page, { setup_userGroup: undefined });
             await admin.load();
             await expect(admin.check("divUG")).toHaveClass(/alert-danger/);
@@ -44,6 +46,7 @@ test.describe("10. Admin", () => {
             await admin.load();
             await expect(admin.check("divOUGS")).toHaveClass(/alert-success/);
             await expect(admin.groupSet.locator("option:checked")).toHaveText(saved.object.name);
+            await keepConfigStatus(page);
             await mockKeys(page, { setup_organisationUnitGroupSet: undefined });
             await admin.load();
             await expect(admin.check("divOUGS")).toHaveClass(/alert-danger/);
@@ -83,6 +86,7 @@ test.describe("10. Admin", () => {
         });
 
         test("Submit buttons are disabled until something is selected", async ({ admin, page }) => {
+            await keepConfigStatus(page);
             await mockKeys(page, {
                 setup_userGroup: undefined,
                 setup_organisationUnitGroupSet: undefined,
@@ -97,3 +101,11 @@ test.describe("10. Admin", () => {
         });
     });
 });
+
+/**
+ * With a setup key mocked as missing, Admin finds the configuration incomplete and saves that, which
+ * on the instance would hide the service columns of Search for the tests running meanwhile.
+ */
+async function keepConfigStatus(page: Page) {
+    await isolateKeys(page, ["setup_dossierConfigComplete"]);
+}

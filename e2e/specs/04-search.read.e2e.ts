@@ -199,8 +199,14 @@ test.describe("4. Search", () => {
             const groups = await api.list<any>("indicatorGroups", {
                 fields: "id,attributeValues[value,attribute[id]],indicators[id]",
             });
+            // The value of the health service attribute chosen in Admin
+            const codesOf = (group: any): string[] =>
+                group.attributeValues
+                    .find((v: any) => v.attribute.id === fixtures.healthServiceAttribute)
+                    ?.value.split("_")
+                    .slice(1) ?? [];
             const multi = groups.find(g => {
-                const codes = g.attributeValues[0]?.value.split("_").slice(1) ?? [];
+                const codes = codesOf(g);
                 return (
                     !blacklistIG.includes(g.id) &&
                     g.indicators.length > 0 &&
@@ -216,7 +222,7 @@ test.describe("4. Search", () => {
             await search.load();
             await expectFound(search, indicator!.id);
             const cell = await search.table.cell(0, COLUMNS.service);
-            for (const code of multi.attributeValues[0].value.split("_").slice(1)) {
+            for (const code of codesOf(multi)) {
                 if (byCode.has(code)) await expect(cell).toContainText(byCode.get(code)!);
             }
             const firstDataElementWithService = (await search.table.columnValues(COLUMNS.service))
