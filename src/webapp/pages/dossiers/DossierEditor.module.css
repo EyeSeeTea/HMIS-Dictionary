@@ -1,0 +1,64 @@
+.editor {
+    margin-top: 16px;
+}
+
+.editor {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+}
+
+/* Keeps the z-index of the TinyMCE toolbar inside the editor, so the open list of the service
+   selector shows above it (its own menus and dialogs open outside, at the end of the page) */
+.text {
+    flex: 1;
+    min-width: 0;
+    isolation: isolate;
+}
+
+.tools {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: 72px;
+}
+
+.tool {
+    padding: 6px 4px;
+    border: 1px solid var(--colors-grey500);
+    border-radius: 3px;
+    background: white;
+    cursor: pointer;
+}
+
+.save {
+    padding: 6px 16px;
+    border: 1px solid var(--colors-grey500);
+    border-radius: 3px;
+    background: white;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.save:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.dirty {
+    background: #f5a623;
+    border-color: #f5a623;
+}
+
+.saved {
+    background: #4caf50;
+    border-color: #4caf50;
+    color: white;
+}
+
+.error {
+    background: #d32f2f;
+    border-color: #d32f2f;
+    color: white;
+}

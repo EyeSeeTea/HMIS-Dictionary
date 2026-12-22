@@ -1,0 +1,28 @@
+.selector {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.select {
+    width: 480px;
+    max-width: 100%;
+}
+
+.counter {
+    color: var(--colors-grey700);
+    font-size: 14px;
+    padding-bottom: 10px;
+}
+
+.extra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    color: var(--colors-grey700);
+    font-size: 14px;
+    padding-bottom: 10px;
+}
